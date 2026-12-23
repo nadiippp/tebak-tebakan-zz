@@ -6,7 +6,7 @@
  *   - medium : ±4 langkah
  *   - hard   : ±6 langkah
  */
-window.ULARZZ_QUESTIONS = (function () {
+const ULARZZ_QUESTIONS = (function () {
   const WEIGHTS = {
     easy: { key: 'easy', label: 'Mudah', emoji: '🟢', steps: 2 },
     medium: { key: 'medium', label: 'Sedang', emoji: '🟡', steps: 4 },
@@ -854,3 +854,6 @@ window.ULARZZ_QUESTIONS = (function () {
     },
   };
 })();
+
+export const { WEIGHTS, getQuestion, resetUsed, getCounts } = ULARZZ_QUESTIONS;
+export default ULARZZ_QUESTIONS;
