@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { SoundFX } from '../utils/audio';
 import { Confetti } from '../utils/confetti';
 
-// ⚙️ ATUR DURASI SPIN WHEEL DI SINI (dalam satuan DETIK):
-export const SPIN_DURATION_SECONDS = 10;
+// ⚙️ ATUR DURASI & KECEPATAN SPIN WHEEL DI SINI:
+export const SPIN_DURATION_SECONDS = 10; // Lama putaran (dalam detik)
+export const SPIN_TURNS_PER_SECOND = 2.8; // Kecepatan putar (makin besar makin kencang!)
 
 const SLICE_COLORS = [
   '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
@@ -199,7 +200,8 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     let deltaToDesired = desiredMod - currentMod;
     if (deltaToDesired < 0) deltaToDesired += Math.PI * 2;
 
-    const extraTurns = (9 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+    const baseTurns = Math.max(5, Math.round(SPIN_DURATION_SECONDS * SPIN_TURNS_PER_SECOND));
+    const extraTurns = (baseTurns + Math.floor(Math.random() * 4)) * Math.PI * 2;
     const startRotation = rotationRef.current;
     const totalDelta = extraTurns + deltaToDesired;
     const duration = SPIN_DURATION_SECONDS * 1000;
@@ -209,7 +211,8 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     const frame = (now) => {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - t, 5);
+      // Cubic ease-out: kencang & seru di awal, melambat mulus & greget di 2 detik terakhir
+      const eased = 1 - Math.pow(1 - t, 3);
 
       rotationRef.current = startRotation + totalDelta * eased;
       const segIdx = getIndexAtPointer(rotationRef.current);
