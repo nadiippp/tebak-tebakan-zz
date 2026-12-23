@@ -598,7 +598,7 @@ export default function App() {
                         setShowWheel(true);
                       }}
                     >
-                      🎡 Putar Roda Giliran!
+                      🎡 SPIN THE WHEEL!
                     </button>
                     <button className="btn btn-ghost btn-sm btn-block" type="button" onClick={handleQuickPick}>
                       ⚡ Acak Cepat (Tanpa Roda)

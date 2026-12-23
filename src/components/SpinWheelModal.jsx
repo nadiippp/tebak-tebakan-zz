@@ -196,17 +196,17 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     let deltaToDesired = desiredMod - currentMod;
     if (deltaToDesired < 0) deltaToDesired += Math.PI * 2;
 
-    const extraTurns = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+    const extraTurns = (9 + Math.floor(Math.random() * 4)) * Math.PI * 2;
     const startRotation = rotationRef.current;
     const totalDelta = extraTurns + deltaToDesired;
-    const duration = 3900;
+    const duration = 7200;
     const startTime = performance.now();
     let lastSeg = getIndexAtPointer(rotationRef.current);
 
     const frame = (now) => {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - t, 4);
+      const eased = 1 - Math.pow(1 - t, 5);
 
       rotationRef.current = startRotation + totalDelta * eased;
       const segIdx = getIndexAtPointer(rotationRef.current);
@@ -238,7 +238,7 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="wheel-modal-title">
       <div className="modal-card modal-wheel-card">
         <div className="modal-header-center">
-          <h2 id="wheel-modal-title">🎡 Putar Roda Giliran!</h2>
+          <h2 id="wheel-modal-title">🎡 SPIN THE WHEEL!</h2>
           <p>
             {isSpinning
               ? 'Roda berputar... deg-degan nih! 🥁'
