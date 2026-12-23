@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ULARZZ — Ular Tangga Tebak-Tebakan Keluarga</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Background decorative stars/fireflies -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- ==================== SCREEN 1: LOBBY / SETUP ==================== -->
+  <main id="screen-setup" class="screen screen-active">
+    <div class="setup-container">
+      <header class="hero-header">
+        <div class="logo-badge">
+          <span class="logo-snake" aria-hidden="true">🐍</span>
+          <h1 class="game-title">ULAR<span>ZZ</span></h1>
+          <span class="logo-ladder" aria-hidden="true">🪜</span>
+        </div>
+        <p class="hero-subtitle">Ular Tangga Tebak-Tebakan Seru untuk Semua Umur!</p>
+      </header>
+
+      <!-- Resume saved game banner (shown only if localStorage has an active match) -->
+      <div id="resume-banner" class="resume-banner hidden">
+        <div class="resume-info">
+          <strong>Permainan sebelumnya masih tersimpan!</strong>
+          <span id="resume-meta">4 Pemain • Papan 64 Kotak</span>
+        </div>
+        <div class="resume-actions">
+          <button id="btn-resume-game" class="btn btn-success btn-sm">Lanjutkan</button>
+          <button id="btn-discard-save" class="btn btn-ghost btn-sm">Hapus</button>
+        </div>
+      </div>
+
+      <div class="setup-grid">
+        <!-- Left card: Players -->
+        <section class="card setup-card">
+          <div class="card-header">
+            <h2>👥 Pemain</h2>
+            <div class="player-count-control" aria-label="Jumlah pemain">
+              <button id="btn-player-minus" class="btn-icon-circle" type="button" title="Kurangi pemain">−</button>
+              <span id="player-count-display" class="count-pill">4</span>
+              <button id="btn-player-plus" class="btn-icon-circle" type="button" title="Tambah pemain">+</button>
+            </div>
+          </div>
+          <p class="card-hint">Masukkan nama panggilan tiap pemain &amp; klik ikon untuk ganti karakter (2–10 pemain).</p>
+          <div id="player-inputs-list" class="player-inputs-list"></div>
+        </section>
+
+        <!-- Right card: Game Settings -->
+        <section class="card setup-card">
+          <div class="card-header">
+            <h2>⚙️ Pengaturan Permainan</h2>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">Ukuran Papan</label>
+            <div class="option-cards option-cards-3" id="board-size-selector">
+              <button type="button" class="option-card" data-size="36">
+                <span class="option-emoji">⚡</span>
+                <strong>Cepat</strong>
+                <span>36 Kotak (6×6)</span>
+                <small>~10–15 mnt</small>
+              </button>
+              <button type="button" class="option-card active" data-size="64">
+                <span class="option-emoji">🎯</span>
+                <strong>Standar</strong>
+                <span>64 Kotak (8×8)</span>
+                <small>~20–30 mnt</small>
+              </button>
+              <button type="button" class="option-card" data-size="100">
+                <span class="option-emoji">👑</span>
+                <strong>Klasik</strong>
+                <span>100 Kotak (10×10)</span>
+                <small>~35–45 mnt</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">Timer Jawab Soal</label>
+            <div class="option-cards option-cards-3" id="timer-selector">
+              <button type="button" class="option-card" data-timer="0">
+                <span class="option-emoji">☕</span>
+                <strong>Santai</strong>
+                <span>Tanpa Timer</span>
+              </button>
+              <button type="button" class="option-card active" data-timer="30">
+                <span class="option-emoji">⏱️</span>
+                <strong>30 Detik</strong>
+                <span>Pas &amp; Seru</span>
+              </button>
+              <button type="button" class="option-card" data-timer="15">
+                <span class="option-emoji">🔥</span>
+                <strong>15 Detik</strong>
+                <span>Deg-degan!</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">Mode Spin Wheel Giliran</label>
+            <div class="option-cards option-cards-2" id="spin-mode-selector">
+              <button type="button" class="option-card active" data-mode="fair">
+                <span class="option-emoji">🤝</span>
+                <strong>Semua Kebagian</strong>
+                <small>Acak merata tiap ronde</small>
+              </button>
+              <button type="button" class="option-card" data-mode="random">
+                <span class="option-emoji">🎲</span>
+                <strong>Acak Bebas</strong>
+                <small>Murni keberuntungan</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="rules-preview">
+            <div class="weight-pill weight-easy">🟢 Mudah: ±2</div>
+            <div class="weight-pill weight-medium">🟡 Sedang: ±4</div>
+            <div class="weight-pill weight-hard">🔴 Sulit: ±6</div>
+          </div>
+
+          <div class="setup-cta">
+            <button id="btn-start-game" class="btn btn-primary btn-lg btn-block" type="button">
+              🚀 Mulai Main ULARZZ!
+            </button>
+            <button id="btn-open-rules-lobby" class="btn btn-ghost btn-block" type="button">
+              📖 Cara Main
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 2: GAME ARENA ==================== -->
+  <div id="screen-game" class="screen">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mini">
+          <span>🐍</span>
+          <strong>ULAR<span>ZZ</span></strong>
+        </div>
+        <span id="badge-board-info" class="meta-badge">64 Kotak</span>
+        <span id="badge-turn-count" class="meta-badge">Giliran #1</span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-toggle-sound" class="btn btn-ghost btn-sm" type="button" title="Suara On/Off">
+          🔊 Suara
+        </button>
+        <button id="btn-open-rules" class="btn btn-ghost btn-sm" type="button">
+          📖 Aturan
+        </button>
+        <button id="btn-back-lobby" class="btn btn-ghost btn-sm" type="button">
+          🏠 Menu
+        </button>
+      </div>
+    </header>
+
+    <main class="arena-layout">
+      <!-- Board Area -->
+      <section class="board-section">
+        <div class="board-frame">
+          <div id="board-wrapper" class="board-wrapper">
+            <div id="board-grid" class="board-grid"></div>
+            <svg id="board-svg" class="board-svg" preserveAspectRatio="none"></svg>
+            <div id="board-pawns" class="board-pawns"></div>
+          </div>
+          <!-- Floating event toast over board -->
+          <div id="board-toast" class="board-toast hidden" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Side Control Panel -->
+      <aside class="sidebar">
+        <!-- Current Turn Action Panel -->
+        <section class="card action-panel" id="action-panel">
+          <!-- Dynamic phase content rendered by app.js -->
+        </section>
+
+        <!-- Leaderboard -->
+        <section class="card players-panel">
+          <div class="panel-title-row">
+            <h3>🏆 Posisi Pemain</h3>
+            <span id="goal-label" class="goal-pill">Finish: 64</span>
+          </div>
+          <div id="leaderboard-list" class="leaderboard-list"></div>
+        </section>
+
+        <!-- Recent Event Log -->
+        <section class="card log-panel">
+          <h3>📜 Catatan Seru</h3>
+          <ul id="event-log" class="event-log"></ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: SPIN WHEEL ==================== -->
+  <div id="modal-wheel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="wheel-modal-title">
+    <div class="modal-card modal-wheel-card">
+      <div class="modal-header-center">
+        <h2 id="wheel-modal-title">🎡 Putar Roda Giliran!</h2>
+        <p id="wheel-subtitle">Siapa yang akan menjawab pertanyaan berikutnya?</p>
+      </div>
+
+      <div class="wheel-stage">
+        <div class="wheel-pointer" id="wheel-pointer" aria-hidden="true">▼</div>
+        <canvas id="wheel-canvas" width="420" height="420"></canvas>
+        <button id="btn-wheel-center-spin" class="wheel-center-btn" type="button" title="Putar Roda">
+          SPIN!
+        </button>
+      </div>
+
+      <div id="wheel-result-banner" class="wheel-result-banner hidden">
+        <span id="wheel-result-avatar" class="result-avatar">🦁</span>
+        <div>
+          <small>Giliran Terpilih:</small>
+          <strong id="wheel-result-name">Raka</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer-center">
+        <button id="btn-spin-now" class="btn btn-primary btn-lg" type="button">
+          🎡 Putar Sekarang!
+        </button>
+        <button id="btn-wheel-continue" class="btn btn-success btn-lg hidden" type="button">
+          Pilih Pertanyaan ➡️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QUESTION ==================== -->
+  <div id="modal-question" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="question-text">
+    <div class="modal-card modal-question-card">
+      <div class="question-topbar">
+        <div class="question-player-chip">
+          <span id="q-player-avatar">🦁</span>
+          <strong id="q-player-name">Raka</strong>
+        </div>
+        <div class="question-badges">
+          <span id="q-category-badge" class="q-badge q-badge-cat">🌍 Umum</span>
+          <span id="q-weight-badge" class="q-badge q-badge-weight">±4 Langkah</span>
+        </div>
+      </div>
+
+      <!-- Optional Timer Bar -->
+      <div id="q-timer-wrap" class="q-timer-wrap hidden">
+        <div class="q-timer-track">
+          <div id="q-timer-bar" class="q-timer-bar"></div>
+        </div>
+        <span id="q-timer-text" class="q-timer-text">30d</span>
+      </div>
+
+      <div class="question-body">
+        <span id="q-topic-tag" class="q-topic-tag">Pengetahuan Umum</span>
+        <h2 id="question-text" class="question-text">Pertanyaan akan muncul di sini...</h2>
+      </div>
+
+      <div id="question-options" class="question-options">
+        <!-- 4 buttons injected dynamically -->
+      </div>
+
+      <div id="question-feedback" class="question-feedback hidden">
+        <div class="feedback-content">
+          <span id="feedback-icon" class="feedback-icon">🎉</span>
+          <div>
+            <strong id="feedback-title">Benar! Maju +4 Langkah!</strong>
+            <p id="feedback-detail">Keren banget!</p>
+          </div>
+        </div>
+        <button id="btn-move-pawn" class="btn btn-primary" type="button">
+          Gerakkan Bidak! ➡️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: WINNER PODIUM ==================== -->
+  <div id="modal-winner" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="winner-title">
+    <div class="modal-card modal-winner-card">
+      <div class="winner-crown" aria-hidden="true">👑</div>
+      <h2 id="winner-title" class="winner-title">JUARA ULARZZ!</h2>
+      <p id="winner-subtitle" class="winner-subtitle">Selamat kepada sang juara malam ini!</p>
+
+      <div id="winner-podium" class="winner-podium"></div>
+
+      <div id="winner-awards" class="winner-awards"></div>
+
+      <div class="winner-actions">
+        <button id="btn-play-again-same" class="btn btn-primary btn-lg" type="button">
+          🔄 Main Lagi (Pemain Sama)
+        </button>
+        <button id="btn-play-again-setup" class="btn btn-ghost btn-lg" type="button">
+          ⚙️ Ubah Pemain / Papan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RULES ==================== -->
+  <div id="modal-rules" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card modal-rules-card">
+      <div class="modal-header-row">
+        <h2 id="rules-title">📖 Cara Bermain ULARZZ</h2>
+        <button id="btn-close-rules" class="btn-icon-circle" type="button" aria-label="Tutup">✕</button>
+      </div>
+      <ol class="rules-list">
+        <li>
+          <strong>Putar Roda Giliran 🎡</strong> — Spin wheel menentukan siapa pemain yang mendapat giliran.
+        </li>
+        <li>
+          <strong>Pilih Kategori 📚</strong> — Pemain memilih <em>Pertanyaan Umum</em> (semua umur) atau <em>Matematika</em> (penjumlahan &amp; pengurangan di bawah 100).
+        </li>
+        <li>
+          <strong>Pilih Bobot Risiko ⚖️</strong> — Pilih tingkat kesulitan soal:
+          <ul>
+            <li>🟢 <strong>Mudah</strong>: Benar maju <strong>+2</strong>, Salah mundur <strong>−2</strong></li>
+            <li>🟡 <strong>Sedang</strong>: Benar maju <strong>+4</strong>, Salah mundur <strong>−4</strong></li>
+            <li>🔴 <strong>Sulit</strong>: Benar maju <strong>+6</strong>, Salah mundur <strong>−6</strong></li>
+          </ul>
+        </li>
+        <li>
+          <strong>Naik Tangga &amp; Hindari Ular 🪜🐍</strong> — Berhenti di pangkal tangga untuk melesat naik! Hati-hati dengan kepala ular yang membuatmu meluncur turun.
+        </li>
+        <li>
+          <strong>Menang! 🏆</strong> — Pemain pertama yang mencapai kotak <strong>FINISH</strong> menjadi Juara ULARZZ! (Mundur tidak pernah kurang dari kotak 1).
+        </li>
+      </ol>
+      <div class="modal-footer-center">
+        <button id="btn-close-rules-ok" class="btn btn-primary" type="button">Siap Main! 🎉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (works via file:// or http:// with zero build step) -->
+  <script src="js/audio.js"></script>
+  <script src="js/confetti.js"></script>
+  <script src="js/boards.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/boardRenderer.js"></script>
+  <script src="js/wheel.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
