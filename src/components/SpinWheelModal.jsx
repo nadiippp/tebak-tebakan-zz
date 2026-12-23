@@ -3,7 +3,7 @@ import { SoundFX } from '../utils/audio';
 import { Confetti } from '../utils/confetti';
 
 // ⚙️ ATUR DURASI SPIN WHEEL DI SINI (dalam satuan DETIK):
-export const SPIN_DURATION_SECONDS = 7.2;
+export const SPIN_DURATION_SECONDS = 10;
 
 const SLICE_COLORS = [
   '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
