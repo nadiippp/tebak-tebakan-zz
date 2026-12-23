@@ -214,10 +214,10 @@ window.SpinWheel = (function () {
     let deltaToDesired = desiredMod - currentMod;
     if (deltaToDesired < 0) deltaToDesired += Math.PI * 2;
 
-    const extraTurns = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+    const extraTurns = (9 + Math.floor(Math.random() * 4)) * Math.PI * 2;
     const startRotation = rotation;
     const totalDelta = extraTurns + deltaToDesired;
-    const duration = 3900; // ms
+    const duration = 7200; // ms
     const startTime = performance.now();
     lastSegmentIndex = getIndexAtPointer(rotation);
 
@@ -225,8 +225,8 @@ window.SpinWheel = (function () {
       function frame(now) {
         const elapsed = now - startTime;
         const t = Math.min(1, elapsed / duration);
-        // Smooth quintic ease-out for dramatic slowdown
-        const eased = 1 - Math.pow(1 - t, 4);
+        // Dramatic quintic ease-out for slow suspenseful crawl at the end
+        const eased = 1 - Math.pow(1 - t, 5);
 
         rotation = startRotation + totalDelta * eased;
         const segIdx = getIndexAtPointer(rotation);

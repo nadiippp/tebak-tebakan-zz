@@ -388,7 +388,7 @@
           <h3>Siapa giliran berikutnya?</h3>
           <p class="phase-desc">${modeText}</p>
           <button id="btn-open-wheel" class="btn btn-primary btn-lg btn-block" type="button">
-            🎡 Putar Roda Giliran!
+            🎡 SPIN THE WHEEL!
           </button>
           <button id="btn-quick-pick" class="btn btn-ghost btn-sm btn-block" type="button">
             ⚡ Acak Cepat (Tanpa Roda)
