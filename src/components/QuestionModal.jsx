@@ -4,6 +4,7 @@ import { Confetti } from '../utils/confetti';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const COLOR_CLASSES = ['opt-a', 'opt-b', 'opt-c', 'opt-d'];
+const AUTO_MOVE_DELAY_MS = 1800; // Jeda baca hasil jawaban sebelum bidak bergerak otomatis
 
 export default function QuestionModal({
   isOpen,
@@ -18,6 +19,12 @@ export default function QuestionModal({
   const [secsLeft, setSecsLeft] = useState(timerSeconds);
   const answeredRef = useRef(false);
   const lastSecRef = useRef(timerSeconds);
+  const autoMoveTimerRef = useRef(null);
+  const onAnswerResolvedRef = useRef(onAnswerResolved);
+  const onMovePawnRef = useRef(onMovePawn);
+
+  onAnswerResolvedRef.current = onAnswerResolved;
+  onMovePawnRef.current = onMovePawn;
 
   const handleSelect = useCallback(
     (idx) => {
@@ -32,10 +39,25 @@ export default function QuestionModal({
       } else {
         SoundFX.wrong();
       }
-      onAnswerResolved(isCorrect);
+      onAnswerResolvedRef.current(isCorrect);
+
+      if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
+      autoMoveTimerRef.current = setTimeout(() => {
+        onMovePawnRef.current(isCorrect);
+      }, AUTO_MOVE_DELAY_MS);
     },
-    [question, onAnswerResolved]
+    [question]
   );
+
+  // Cleanup auto-move timeout when modal closes or unmounts
+  useEffect(() => {
+    return () => {
+      if (autoMoveTimerRef.current) {
+        clearTimeout(autoMoveTimerRef.current);
+        autoMoveTimerRef.current = null;
+      }
+    };
+  }, [isOpen, question]);
 
   // Reset state whenever a new question opens
   useEffect(() => {
@@ -179,16 +201,7 @@ export default function QuestionModal({
                 </p>
               </div>
             </div>
-            <button
-              className="btn btn-primary"
-              type="button"
-              onClick={() => {
-                SoundFX.click();
-                onMovePawn();
-              }}
-            >
-              Gerakkan Bidak! ➡️
-            </button>
+            <span className="meta-badge">🚀 Bidak bergerak otomatis...</span>
           </div>
         )}
       </div>

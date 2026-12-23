@@ -326,14 +326,17 @@ export default function App() {
 
   // ==================== BOARD MOVEMENT ANIMATION ====================
 
-  const handleExecuteMovement = async () => {
+  const handleExecuteMovement = async (answeredCorrectOverride) => {
     if (!game) return;
     const activeIdx = game.activePlayerIndex;
     const player = game.players[activeIdx];
     const q = game.currentQuestion;
     const board = ULARZZ_BOARDS[game.boardSize];
     const steps = q.weight.steps;
-    const isForward = Boolean(game.lastAnswerCorrect);
+    const isForward =
+      typeof answeredCorrectOverride === 'boolean'
+        ? answeredCorrectOverride
+        : Boolean(game.lastAnswerCorrect);
 
     setGame((prev) => (prev ? { ...prev, phase: 'ANIMATING' } : prev));
 

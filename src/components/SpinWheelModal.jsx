@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { SoundFX } from '../utils/audio';
 import { Confetti } from '../utils/confetti';
 
+// ⚙️ ATUR DURASI SPIN WHEEL DI SINI (dalam satuan DETIK):
+export const SPIN_DURATION_SECONDS = 7.2;
+
 const SLICE_COLORS = [
   '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
   '#ec4899', '#06b6d4', '#f97316', '#84cc16', '#6366f1',
@@ -199,7 +202,7 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     const extraTurns = (9 + Math.floor(Math.random() * 4)) * Math.PI * 2;
     const startRotation = rotationRef.current;
     const totalDelta = extraTurns + deltaToDesired;
-    const duration = 7200;
+    const duration = SPIN_DURATION_SECONDS * 1000;
     const startTime = performance.now();
     let lastSeg = getIndexAtPointer(rotationRef.current);
 
