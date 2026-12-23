@@ -2,13 +2,12 @@
  * ULARZZ — Board Configurations (36, 64, 100 tiles)
  * Guaranteed non-overlapping ladders & snakes, never starting on 1 or ending/starting on FINISH.
  */
-window.ULARZZ_BOARDS = {
+export const ULARZZ_BOARDS = {
   36: {
     size: 36,
     cols: 6,
     rows: 6,
     label: 'Cepat (36 Kotak)',
-    // Bottom -> Top
     ladders: [
       { from: 3, to: 15 },
       { from: 8, to: 20 },
@@ -16,7 +15,6 @@ window.ULARZZ_BOARDS = {
       { from: 19, to: 31 },
       { from: 22, to: 34 },
     ],
-    // Head -> Tail
     snakes: [
       { from: 17, to: 6, color: '#ef4444', stripe: '#fca5a5' },
       { from: 24, to: 11, color: '#8b5cf6', stripe: '#ddd6fe' },
@@ -79,15 +77,11 @@ window.ULARZZ_BOARDS = {
   },
 };
 
-/**
- * Convert tile number (1..size) to grid coordinates (rowFromTop, colFromLeft)
- * Standard Snakes & Ladders zig-zag (boustrophedon) starting at bottom-left = 1.
- */
-window.getTileCoords = function getTileCoords(tileNum, cols, rows) {
+export function getTileCoords(tileNum, cols, rows) {
   const zeroBased = tileNum - 1;
   const rowFromBottom = Math.floor(zeroBased / cols);
   const posInRow = zeroBased % cols;
   const col = rowFromBottom % 2 === 0 ? posInRow : cols - 1 - posInRow;
   const rowFromTop = rows - 1 - rowFromBottom;
   return { rowFromTop, col, rowFromBottom };
-};
+}
