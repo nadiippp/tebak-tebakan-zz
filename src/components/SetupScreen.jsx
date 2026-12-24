@@ -131,12 +131,12 @@ export default function SetupScreen({
             </div>
 
             <div className="setting-group">
-              <label className="setting-label">Ukuran Papan</label>
+              <label className="setting-label">Ukuran Papan (Rp1.000 / Kotak)</label>
               <div className="option-cards option-cards-3">
                 {[
-                  { size: 36, emoji: '⚡', title: 'Cepat', sub: '36 Kotak (6×6)', time: '~10–15 mnt' },
-                  { size: 64, emoji: '🎯', title: 'Standar', sub: '64 Kotak (8×8)', time: '~20–30 mnt' },
-                  { size: 100, emoji: '👑', title: 'Klasik', sub: '100 Kotak (10×10)', time: '~35–45 mnt' },
+                  { size: 36, emoji: '⚡', title: 'Cepat', sub: '36 Kotak (6×6)', time: 'Maks Rp36.000' },
+                  { size: 64, emoji: '🎯', title: 'Standar', sub: '64 Kotak (8×8)', time: 'Maks Rp64.000' },
+                  { size: 100, emoji: '👑', title: 'Klasik', sub: '100 Kotak (10×10)', time: 'Maks Rp100.000' },
                 ].map((opt) => (
                   <button
                     key={opt.size}
@@ -206,9 +206,9 @@ export default function SetupScreen({
             </div>
 
             <div className="rules-preview">
-              <div className="weight-pill weight-easy">🟢 Mudah: ±2</div>
-              <div className="weight-pill weight-medium">🟡 Sedang: ±4</div>
-              <div className="weight-pill weight-hard">🔴 Sulit: ±6</div>
+              <div className="weight-pill weight-easy">🟢 Mudah: ±Rp2.000</div>
+              <div className="weight-pill weight-medium">🟡 Sedang: ±Rp4.000</div>
+              <div className="weight-pill weight-hard">🔴 Sulit: ±Rp6.000</div>
             </div>
 
             <div className="setup-cta">

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { SoundFX } from '../utils/audio';
 import { Confetti } from '../utils/confetti';
+import { formatRupiah, tileToAmount } from '../utils/format';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const COLOR_CLASSES = ['opt-a', 'opt-b', 'opt-c', 'opt-d'];
@@ -119,6 +120,7 @@ export default function QuestionModal({
   const isCorrect = selectedIdx === question.correctIndex;
   const isTimeout = selectedIdx === -1;
   const steps = question.weight.steps;
+  const stepRupiah = formatRupiah(tileToAmount(steps));
 
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="question-text">
@@ -133,7 +135,7 @@ export default function QuestionModal({
               {question.category === 'math' ? '🔢 Matematika' : '🌍 Umum'}
             </span>
             <span className="q-badge q-badge-weight" data-level={question.weight.key}>
-              {question.weight.emoji} {question.weight.label} (±{steps})
+              {question.weight.emoji} {question.weight.label} (±{stepRupiah})
             </span>
           </div>
         </div>
@@ -189,10 +191,10 @@ export default function QuestionModal({
               <div>
                 <strong>
                   {isCorrect
-                    ? `BENAR! ${player.name} maju +${steps} langkah!`
+                    ? `BENAR! ${player.name} maju +${steps} (+${stepRupiah})!`
                     : isTimeout
-                    ? `WAKTU HABIS! ${player.name} mundur −${steps} langkah!`
-                    : `KURANG TEPAT! ${player.name} mundur −${steps} langkah!`}
+                    ? `WAKTU HABIS! ${player.name} mundur −${steps} (−${stepRupiah})!`
+                    : `KURANG TEPAT! ${player.name} mundur −${steps} (−${stepRupiah})!`}
                 </strong>
                 <p>
                   {isCorrect

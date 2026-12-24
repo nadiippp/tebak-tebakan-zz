@@ -3,6 +3,7 @@ import { ULARZZ_BOARDS } from './data/boards';
 import { getQuestion, resetUsed } from './data/questions';
 import { SoundFX } from './utils/audio';
 import { Confetti } from './utils/confetti';
+import { formatRupiah, tileToAmount, tileToRupiah } from './utils/format';
 
 import SetupScreen from './components/SetupScreen';
 import Board from './components/Board';
@@ -27,7 +28,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function createInitialDraft() {
   return {
     playerCount: 4,
-    boardSize: 64,
+    boardSize: 100,
     timerSeconds: 30,
     spinMode: 'fair',
     players: Array.from({ length: 10 }, (_, i) => ({
@@ -356,14 +357,15 @@ export default function App() {
     let logMsg = '';
 
     if (pathTiles.length === 0 && !isForward) {
-      showBoardToast(`😅 ${player.avatar} ${player.name} tetap aman di Kotak 1!`, 'info');
-      logMsg = `${player.avatar} ${player.name} salah (−${steps}), tetap aman di Kotak 1.`;
+      showBoardToast(`😅 ${player.avatar} ${player.name} tetap aman di ${tileToRupiah(1)}!`, 'info');
+      logMsg = `${player.avatar} ${player.name} salah (−${formatRupiah(tileToAmount(steps))}), tetap di ${tileToRupiah(1)}.`;
       await sleep(750);
     } else {
+      const deltaRp = formatRupiah(tileToAmount(steps));
       showBoardToast(
         isForward
-          ? `🚀 ${player.avatar} ${player.name} maju +${steps} langkah!`
-          : `⏪ ${player.avatar} ${player.name} mundur −${steps} langkah!`,
+          ? `🚀 ${player.avatar} ${player.name} maju +${steps} (+${deltaRp})!`
+          : `⏪ ${player.avatar} ${player.name} mundur −${steps} (−${deltaRp})!`,
         isForward ? 'good' : 'bad'
       );
 
@@ -389,8 +391,8 @@ export default function App() {
       }
 
       logMsg = isForward
-        ? `${player.avatar} ${player.name} benar (+${steps}) → Kotak ${currentPos}`
-        : `${player.avatar} ${player.name} salah (−${steps}) → Kotak ${currentPos}`;
+        ? `${player.avatar} ${player.name} benar (+${deltaRp}) → ${tileToRupiah(currentPos)}`
+        : `${player.avatar} ${player.name} salah (−${deltaRp}) → ${tileToRupiah(currentPos)}`;
     }
 
     // Check Ladder or Snake
@@ -401,7 +403,10 @@ export default function App() {
 
     if (ladder) {
       climbedLadder = true;
-      showBoardToast(`🪜 YEAY! ${player.name} naik tangga ${ladder.from} → ${ladder.to}!`, 'ladder');
+      showBoardToast(
+        `🪜 YEAY! ${player.name} naik tangga ${tileToRupiah(ladder.from)} → ${tileToRupiah(ladder.to)}!`,
+        'ladder'
+      );
       Confetti.burst(55, 0.4);
       setActiveFeature({ kind: 'ladder', from: ladder.from });
       triggerPulseTile(ladder.from, 'ladder');
@@ -427,10 +432,13 @@ export default function App() {
       setPawnMotion(null);
       setActiveFeature(null);
       triggerPulseTile(ladder.to, 'ladder');
-      logMsg += ` → 🪜 Naik ke ${ladder.to}!`;
+      logMsg += ` → 🪜 Naik ke ${tileToRupiah(ladder.to)}!`;
     } else if (snake) {
       bittenSnake = true;
-      showBoardToast(`🐍 WADUH! ${player.name} kena ular ${snake.from} → ${snake.to}!`, 'snake');
+      showBoardToast(
+        `🐍 WADUH! ${player.name} kena ular ${tileToRupiah(snake.from)} → ${tileToRupiah(snake.to)}!`,
+        'snake'
+      );
       setActiveFeature({ kind: 'snake', from: snake.from });
       triggerPulseTile(snake.from, 'snake');
       await sleep(320);
@@ -455,12 +463,12 @@ export default function App() {
       setPawnMotion(null);
       setActiveFeature(null);
       triggerPulseTile(snake.to, 'snake');
-      logMsg += ` → 🐍 Turun ke ${snake.to}!`;
+      logMsg += ` → 🐍 Turun ke ${tileToRupiah(snake.to)}!`;
     }
 
     // Check win condition
     if (currentPos >= board.size) {
-      const winLog = `🏆 ${player.avatar} ${player.name} MENCAPAI FINISH & MENJADI JUARA ULARZZ!`;
+      const winLog = `🏆 ${player.avatar} ${player.name} FINISH (${tileToRupiah(currentPos)}) & MENJADI JUARA ULARZZ!`;
       clearSave();
       setGame((prev) => {
         if (!prev) return prev;
@@ -618,7 +626,7 @@ export default function App() {
                         <small>Giliran Sekarang</small>
                         <strong>{activePlayer.name}</strong>
                       </div>
-                      <span className="banner-pos">Kotak {activePlayer.position}</span>
+                      <span className="banner-pos">{tileToRupiah(activePlayer.position)}</span>
                     </div>
                     <p className="phase-desc">Pilih jenis pertanyaan yang mau kamu jawab:</p>
                     <div className="choice-stack">
@@ -659,7 +667,7 @@ export default function App() {
                         </small>
                         <strong>{activePlayer.name}</strong>
                       </div>
-                      <span className="banner-pos">Kotak {activePlayer.position}</span>
+                      <span className="banner-pos">{tileToRupiah(activePlayer.position)}</span>
                     </div>
                     <p className="phase-desc">
                       Makin tinggi bobot, makin jauh maju — tapi kalau salah mundurnya juga jauh!
@@ -672,7 +680,7 @@ export default function App() {
                       >
                         <span className="w-badge">🟢 MUDAH</span>
                         <span className="w-steps">
-                          Benar <b>+2</b> • Salah <b>−2</b>
+                          Benar <b>+Rp2.000</b> • Salah <b>−Rp2.000</b>
                         </span>
                       </button>
                       <button
@@ -682,7 +690,7 @@ export default function App() {
                       >
                         <span className="w-badge">🟡 SEDANG</span>
                         <span className="w-steps">
-                          Benar <b>+4</b> • Salah <b>−4</b>
+                          Benar <b>+Rp4.000</b> • Salah <b>−Rp4.000</b>
                         </span>
                       </button>
                       <button
@@ -692,7 +700,7 @@ export default function App() {
                       >
                         <span className="w-badge">🔴 SULIT</span>
                         <span className="w-steps">
-                          Benar <b>+6</b> • Salah <b>−6</b>
+                          Benar <b>+Rp6.000</b> • Salah <b>−Rp6.000</b>
                         </span>
                       </button>
                     </div>

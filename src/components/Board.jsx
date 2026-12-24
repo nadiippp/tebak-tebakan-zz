@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { getTileCoords } from '../data/boards';
+import { tileToRupiah } from '../utils/format';
 
 const CELL = 100;
 const TILE_PALETTE = ['#fff8e7', '#dcfce7', '#e0f2fe', '#fce7f3', '#fef3c7', '#ede9fe'];
@@ -248,7 +249,7 @@ export default function Board({
                   }${pulseClass}`}
                   style={{ backgroundColor: bg }}
                 >
-                  <span className="tile-num">{tileNum}</span>
+                  <span className="tile-num tile-rupiah">{tileToRupiah(tileNum)}</span>
                   {tileNum === 1 && <span className="tile-special-badge">🏁 START</span>}
                   {tileNum === size && <span className="tile-special-badge">🏆 FINISH</span>}
                   {arrow && <span className="tile-arrow">{arrow}</span>}
@@ -313,7 +314,7 @@ export default function Board({
                   }${motionKind === 'hopping' ? ' pawn-hopping' : ''}${
                     motionKind === 'climbing' ? ' pawn-climbing' : ''
                   }${motionKind === 'sliding' ? ' pawn-sliding' : ''}`}
-                  title={`${p.name} (Kotak ${p.position})`}
+                  title={`${p.name} (${tileToRupiah(p.position)})`}
                   style={{
                     '--pawn-color': p.color,
                     left: `calc(${pos.leftPct}% + ${pos.ox}px)`,

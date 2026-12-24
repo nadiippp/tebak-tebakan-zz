@@ -1,5 +1,6 @@
 import React from 'react';
 import { SoundFX } from '../utils/audio';
+import { formatRupiah, tileToAmount, tileToRupiah } from '../utils/format';
 
 function maxBy(arr, fn) {
   if (!arr.length) return null;
@@ -14,6 +15,7 @@ export default function WinnerModal({ isOpen, players, boardSize, onPlayAgainSam
     .sort((a, b) => b.position - a.position || b.stats.correct - a.stats.correct);
 
   const champion = sorted[0];
+  const totalEarnings = sorted.reduce((sum, p) => sum + tileToAmount(p.position), 0);
 
   const podiumOrder =
     sorted.length >= 3
@@ -82,7 +84,7 @@ export default function WinnerModal({ isOpen, players, boardSize, onPlayAgainSam
           🏆 {champion.name.toUpperCase()} JUARA!
         </h2>
         <p className="winner-subtitle">
-          {champion.avatar} Berhasil menaklukkan papan {boardSize} kotak ULARZZ!
+          {champion.avatar} Membawa pulang <strong>{tileToRupiah(champion.position)}</strong> dari papan {boardSize} kotak ULARZZ!
         </p>
 
         <div className="winner-podium">
@@ -92,10 +94,28 @@ export default function WinnerModal({ isOpen, players, boardSize, onPlayAgainSam
                 {player.avatar}
               </div>
               <strong className="podium-name">{player.name}</strong>
-              <span className="podium-pos">Kotak {player.position}</span>
+              <span className="podium-pos podium-money">{tileToRupiah(player.position)}</span>
               <div className="podium-block">{medal}</div>
             </div>
           ))}
+        </div>
+
+        {/* Rekap Pendapatan Semua Pemain */}
+        <div className="winner-payout-box">
+          <div className="payout-header">
+            <span>💰 Rekap Pendapatan Pemain</span>
+            <strong>Total: {formatRupiah(totalEarnings)}</strong>
+          </div>
+          <div className="payout-list">
+            {sorted.map((p, idx) => (
+              <div key={p.id} className="payout-row">
+                <span className="payout-player">
+                  <b>#{idx + 1}</b> {p.avatar} {p.name}
+                </span>
+                <span className="payout-amount">{tileToRupiah(p.position)}</span>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="winner-awards">

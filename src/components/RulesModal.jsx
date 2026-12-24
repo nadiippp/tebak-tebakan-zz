@@ -35,11 +35,12 @@ export default function RulesModal({ isOpen, onClose }) {
             <em>Matematika</em> (penjumlahan &amp; pengurangan di bawah 100).
           </li>
           <li>
-            <strong>Pilih Bobot Risiko ⚖️</strong> — Pilih tingkat kesulitan soal:
+            <strong>Pilih Bobot Risiko ⚖️</strong> — Setiap kotak bernilai <strong>Rp1.000</strong> (sampai{' '}
+            <strong>Rp100.000</strong> di kotak 100):
             <ul>
-              <li>🟢 <strong>Mudah</strong>: Benar maju <strong>+2</strong>, Salah mundur <strong>−2</strong></li>
-              <li>🟡 <strong>Sedang</strong>: Benar maju <strong>+4</strong>, Salah mundur <strong>−4</strong></li>
-              <li>🔴 <strong>Sulit</strong>: Benar maju <strong>+6</strong>, Salah mundur <strong>−6</strong></li>
+              <li>🟢 <strong>Mudah</strong>: Benar maju <strong>+2 (+Rp2.000)</strong>, Salah mundur <strong>−2 (−Rp2.000)</strong></li>
+              <li>🟡 <strong>Sedang</strong>: Benar maju <strong>+4 (+Rp4.000)</strong>, Salah mundur <strong>−4 (−Rp4.000)</strong></li>
+              <li>🔴 <strong>Sulit</strong>: Benar maju <strong>+6 (+Rp6.000)</strong>, Salah mundur <strong>−6 (−Rp6.000)</strong></li>
             </ul>
           </li>
           <li>

@@ -630,14 +630,21 @@ body {
 .tile-num {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(0.68rem, 1.35vw, 1.05rem);
-  color: rgba(30, 41, 59, 0.72);
-  line-height: 1;
+  font-size: clamp(0.58rem, 1.05vw, 0.88rem);
+  color: rgba(30, 41, 59, 0.82);
+  line-height: 1.05;
+  letter-spacing: -0.25px;
+  white-space: nowrap;
   z-index: 1;
 }
 
 .board-grid[data-size="100"] .tile-num {
-  font-size: clamp(0.58rem, 1.05vw, 0.88rem);
+  font-size: clamp(0.44rem, 0.78vw, 0.7rem);
+  letter-spacing: -0.35px;
+}
+
+.board-grid[data-size="100"] .board-tile {
+  padding: 3px 3px;
 }
 
 .tile-arrow {
@@ -1124,6 +1131,93 @@ body {
 
 .player-rank {
   font-size: 0.85rem;
+}
+
+.player-earnings-badge {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.leaderboard-total-row {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(251, 191, 36, 0.18));
+  border: 1.5px solid rgba(52, 211, 153, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.leaderboard-total-row strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: #fef08a;
+}
+
+.podium-money {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #6ee7b7 !important;
+  font-size: 0.88rem !important;
+}
+
+.winner-payout-box {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1.5px solid rgba(52, 211, 153, 0.35);
+  border-radius: 18px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.payout-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.92rem;
+}
+
+.payout-header strong {
+  font-family: var(--font-display);
+  color: #fef08a;
+  font-size: 1rem;
+}
+
+.payout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.payout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.payout-amount {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #6ee7b7;
 }
 
 .player-progress-track {
