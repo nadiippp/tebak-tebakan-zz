@@ -1,12 +1,28 @@
 import React from 'react';
 import { SoundFX } from '../utils/audio';
+import { IconBoardMark, IconBook, IconMoon, IconSun, getInitials } from './Icons';
 
-const AVATARS = ['🦁', '🐼', '🦊', '🐸', '🦄', '🐙', '🦖', '🐝', '🐧', '🐰', '🐯', '🐨'];
+export const TOKEN_COLORS = [
+  { name: 'Terakota', hex: '#B83B1F' },
+  { name: 'Biru Laut', hex: '#1E4B8F' },
+  { name: 'Hijau Hutan', hex: '#1E5C3A' },
+  { name: 'Kuning Oker', hex: '#8C5200' },
+  { name: 'Ungu Plum', hex: '#6B2D6B' },
+  { name: 'Biru Toska', hex: '#0E5D66' },
+  { name: 'Merah Marun', hex: '#9E2A4D' },
+  { name: 'Hijau Zaitun', hex: '#4B5D16' },
+  { name: 'Biru Batu', hex: '#364A63' },
+  { name: 'Cokelat Kayu', hex: '#6E3B23' },
+];
 
 export default function SetupScreen({
   setupDraft,
   setSetupDraft,
+  setupError,
+  setSetupError,
   savedMeta,
+  theme,
+  onToggleTheme,
   onResumeSaved,
   onDiscardSaved,
   onStartGame,
@@ -16,20 +32,22 @@ export default function SetupScreen({
     const next = setupDraft.playerCount + delta;
     if (next < 2 || next > 10) return;
     SoundFX.click();
+    setSetupError('');
     setSetupDraft((prev) => ({ ...prev, playerCount: next }));
   };
 
-  const cycleAvatar = (idx) => {
+  const cycleColor = (idx) => {
     SoundFX.click();
     setSetupDraft((prev) => {
       const players = prev.players.map((p, i) =>
-        i === idx ? { ...p, avatarIndex: (p.avatarIndex + 1) % AVATARS.length } : p
+        i === idx ? { ...p, colorIndex: (p.colorIndex + 1) % TOKEN_COLORS.length } : p
       );
       return { ...prev, players };
     });
   };
 
   const updateName = (idx, value) => {
+    if (setupError) setSetupError('');
     setSetupDraft((prev) => {
       const players = prev.players.map((p, i) => (i === idx ? { ...p, name: value } : p));
       return { ...prev, players };
@@ -37,56 +55,88 @@ export default function SetupScreen({
   };
 
   return (
-    <main className="screen screen-active">
-      <div className="setup-container">
-        <header className="hero-header">
-          <div className="logo-badge">
-            <span className="logo-snake" aria-hidden="true">🐍</span>
-            <h1 className="game-title">
-              ULAR<span>ZZ</span>
-            </h1>
-            <span className="logo-ladder" aria-hidden="true">🪜</span>
-          </div>
-          <p className="hero-subtitle">Ular Tangga Tebak-Tebakan Seru untuk Semua Umur!</p>
-        </header>
+    <div className="page-shell">
+      <header className="setup-topbar">
+        <div className="brand-lockup">
+          <IconBoardMark />
+          <span className="brand-wordmark">ULARZZ</span>
+        </div>
+        <nav className="setup-nav" aria-label="Pengaturan tampilan dan panduan">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+          >
+            {theme === 'dark' ? <IconSun /> : <IconMoon />}
+            <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenRules}>
+            <IconBook />
+            <span>Cara Main</span>
+          </button>
+        </nav>
+      </header>
+
+      <main className="setup-container">
+        <section className="setup-intro">
+          <h1 className="game-title">ULARZZ</h1>
+          <p className="hero-subtitle">
+            Ular tangga tebak-tebakan keluarga. Setiap kotak bernilai Rp1.000 hingga Rp100.000 di kotak akhir.
+          </p>
+        </section>
 
         {savedMeta && (
-          <div className="resume-banner">
+          <section className="resume-banner" aria-label="Permainan tersimpan">
             <div className="resume-info">
-              <strong>Permainan sebelumnya masih tersimpan!</strong>
+              <strong>Permainan sebelumnya masih tersimpan</strong>
               <span>{savedMeta}</span>
             </div>
             <div className="resume-actions">
-              <button className="btn btn-success btn-sm" type="button" onClick={onResumeSaved}>
+              <button className="btn btn-forest btn-sm" type="button" onClick={onResumeSaved}>
                 Lanjutkan
               </button>
-              <button className="btn btn-ghost btn-sm" type="button" onClick={onDiscardSaved}>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={onDiscardSaved}>
                 Hapus
               </button>
             </div>
-          </div>
+          </section>
         )}
 
-        <div className="setup-grid">
-          {/* Left card: Players */}
-          <section className="card setup-card">
-            <div className="card-header">
-              <h2>👥 Pemain</h2>
-              <div className="player-count-control" aria-label="Jumlah pemain">
+        <form
+          className="setup-grid"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onStartGame();
+          }}
+          noValidate
+        >
+          {/* Left column: Player Roster */}
+          <section className="panel setup-panel" aria-labelledby="heading-players">
+            <div className="panel-header">
+              <div>
+                <h2 id="heading-players">Daftar Pemain</h2>
+                <p className="panel-hint">
+                  Isi panggilan (2 sampai 10 pemain). Klik bidak untuk mengganti warna kayu.
+                </p>
+              </div>
+              <div className="player-count-control" role="group" aria-label="Jumlah pemain">
                 <button
-                  className="btn-icon-circle"
+                  className="btn-stepper"
                   type="button"
-                  title="Kurangi pemain"
+                  aria-label="Kurangi jumlah pemain"
                   disabled={setupDraft.playerCount <= 2}
                   onClick={() => updatePlayerCount(-1)}
                 >
-                  −
+                  -
                 </button>
-                <span className="count-pill">{setupDraft.playerCount}</span>
+                <span className="count-readout" aria-live="polite">
+                  {setupDraft.playerCount}
+                </span>
                 <button
-                  className="btn-icon-circle"
+                  className="btn-stepper"
                   type="button"
-                  title="Tambah pemain"
+                  aria-label="Tambah jumlah pemain"
                   disabled={setupDraft.playerCount >= 10}
                   onClick={() => updatePlayerCount(1)}
                 >
@@ -94,134 +144,158 @@ export default function SetupScreen({
                 </button>
               </div>
             </div>
-            <p className="card-hint">
-              Masukkan nama panggilan tiap pemain &amp; klik ikon untuk ganti karakter (2–10 pemain).
-            </p>
+
+            {setupError && (
+              <div className="form-error" role="alert">
+                {setupError}
+              </div>
+            )}
+
             <div className="player-inputs-list">
-              {setupDraft.players.slice(0, setupDraft.playerCount).map((draft, i) => (
-                <div key={i} className="player-input-row">
-                  <span className="player-row-num">#{i + 1}</span>
-                  <button
-                    type="button"
-                    className="avatar-pick-btn"
-                    style={{ backgroundColor: draft.color }}
-                    title="Klik untuk ganti karakter"
-                    onClick={() => cycleAvatar(i)}
-                  >
-                    {AVATARS[draft.avatarIndex]}
-                  </button>
-                  <input
-                    type="text"
-                    className="player-name-input"
-                    maxLength={16}
-                    placeholder={`Panggilan (mis. ${draft.placeholder})`}
-                    value={draft.name}
-                    aria-label={`Nama Pemain ${i + 1}`}
-                    onChange={(e) => updateName(i, e.target.value)}
-                  />
-                </div>
-              ))}
+              {setupDraft.players.slice(0, setupDraft.playerCount).map((draft, i) => {
+                const token = TOKEN_COLORS[draft.colorIndex % TOKEN_COLORS.length];
+                const previewName = draft.name.trim() || `Pemain ${i + 1}`;
+                const inputId = `player-name-${i + 1}`;
+
+                return (
+                  <div key={i} className="player-input-row">
+                    <button
+                      type="button"
+                      className="token-pick-btn"
+                      style={{ backgroundColor: token.hex }}
+                      aria-label={`Ganti warna bidak Pemain ${i + 1}, saat ini ${token.name}`}
+                      title={`Warna: ${token.name} (klik untuk ganti)`}
+                      onClick={() => cycleColor(i)}
+                    >
+                      {getInitials(previewName)}
+                    </button>
+                    <div className="player-field">
+                      <label htmlFor={inputId} className="player-field-label">
+                        Pemain {i + 1}
+                      </label>
+                      <input
+                        id={inputId}
+                        type="text"
+                        className="player-name-input"
+                        maxLength={16}
+                        placeholder={`Nama pemain ${i + 1}`}
+                        value={draft.name}
+                        onChange={(e) => updateName(i, e.target.value)}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
-          {/* Right card: Settings */}
-          <section className="card setup-card">
-            <div className="card-header">
-              <h2>⚙️ Pengaturan Permainan</h2>
-            </div>
+          {/* Right column: Game Configuration */}
+          <section className="panel setup-panel" aria-labelledby="heading-settings">
+            <h2 id="heading-settings">Aturan Meja</h2>
 
-            <div className="setting-group">
-              <label className="setting-label">Ukuran Papan (Rp1.000 / Kotak)</label>
+            <fieldset className="setting-group">
+              <legend className="setting-label">Ukuran Papan (Rp1.000 per kotak)</legend>
               <div className="option-cards option-cards-3">
                 {[
-                  { size: 36, emoji: '⚡', title: 'Cepat', sub: '36 Kotak (6×6)', time: 'Maks Rp36.000' },
-                  { size: 64, emoji: '🎯', title: 'Standar', sub: '64 Kotak (8×8)', time: 'Maks Rp64.000' },
-                  { size: 100, emoji: '👑', title: 'Klasik', sub: '100 Kotak (10×10)', time: 'Maks Rp100.000' },
-                ].map((opt) => (
-                  <button
-                    key={opt.size}
-                    type="button"
-                    className={`option-card${setupDraft.boardSize === opt.size ? ' active' : ''}`}
-                    onClick={() => {
-                      SoundFX.click();
-                      setSetupDraft((prev) => ({ ...prev, boardSize: opt.size }));
-                    }}
-                  >
-                    <span className="option-emoji">{opt.emoji}</span>
-                    <strong>{opt.title}</strong>
-                    <span>{opt.sub}</span>
-                    <small>{opt.time}</small>
-                  </button>
-                ))}
+                  { size: 36, title: 'Cepat', sub: '36 Kotak (6x6)', prize: 'Maks Rp36.000' },
+                  { size: 64, title: 'Standar', sub: '64 Kotak (8x8)', prize: 'Maks Rp64.000' },
+                  { size: 100, title: 'Klasik', sub: '100 Kotak (10x10)', prize: 'Maks Rp100.000' },
+                ].map((opt) => {
+                  const active = setupDraft.boardSize === opt.size;
+                  return (
+                    <button
+                      key={opt.size}
+                      type="button"
+                      aria-pressed={active}
+                      className={`option-card${active ? ' active' : ''}`}
+                      onClick={() => {
+                        SoundFX.click();
+                        setSetupDraft((prev) => ({ ...prev, boardSize: opt.size }));
+                      }}
+                    >
+                      <strong>{opt.title}</strong>
+                      <span>{opt.sub}</span>
+                      <small>{opt.prize}</small>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </fieldset>
 
-            <div className="setting-group">
-              <label className="setting-label">Timer Jawab Soal</label>
+            <fieldset className="setting-group">
+              <legend className="setting-label">Timer Jawab Soal</legend>
               <div className="option-cards option-cards-3">
                 {[
-                  { timer: 0, emoji: '☕', title: 'Santai', sub: 'Tanpa Timer' },
-                  { timer: 30, emoji: '⏱️', title: '30 Detik', sub: 'Pas & Seru' },
-                  { timer: 15, emoji: '🔥', title: '15 Detik', sub: 'Deg-degan!' },
-                ].map((opt) => (
-                  <button
-                    key={opt.timer}
-                    type="button"
-                    className={`option-card${setupDraft.timerSeconds === opt.timer ? ' active' : ''}`}
-                    onClick={() => {
-                      SoundFX.click();
-                      setSetupDraft((prev) => ({ ...prev, timerSeconds: opt.timer }));
-                    }}
-                  >
-                    <span className="option-emoji">{opt.emoji}</span>
-                    <strong>{opt.title}</strong>
-                    <span>{opt.sub}</span>
-                  </button>
-                ))}
+                  { timer: 0, title: 'Santai', sub: 'Tanpa batas waktu' },
+                  { timer: 30, title: '30 Detik', sub: 'Tempo keluarga' },
+                  { timer: 15, title: '15 Detik', sub: 'Tempo cepat' },
+                ].map((opt) => {
+                  const active = setupDraft.timerSeconds === opt.timer;
+                  return (
+                    <button
+                      key={opt.timer}
+                      type="button"
+                      aria-pressed={active}
+                      className={`option-card${active ? ' active' : ''}`}
+                      onClick={() => {
+                        SoundFX.click();
+                        setSetupDraft((prev) => ({ ...prev, timerSeconds: opt.timer }));
+                      }}
+                    >
+                      <strong>{opt.title}</strong>
+                      <span>{opt.sub}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </fieldset>
 
-            <div className="setting-group">
-              <label className="setting-label">Mode Spin Wheel Giliran</label>
+            <fieldset className="setting-group">
+              <legend className="setting-label">Mode Spin Giliran</legend>
               <div className="option-cards option-cards-2">
                 {[
-                  { mode: 'fair', emoji: '🤝', title: 'Semua Kebagian', desc: 'Acak merata tiap ronde' },
-                  { mode: 'random', emoji: '🎲', title: 'Acak Bebas', desc: 'Murni keberuntungan' },
-                ].map((opt) => (
-                  <button
-                    key={opt.mode}
-                    type="button"
-                    className={`option-card${setupDraft.spinMode === opt.mode ? ' active' : ''}`}
-                    onClick={() => {
-                      SoundFX.click();
-                      setSetupDraft((prev) => ({ ...prev, spinMode: opt.mode }));
-                    }}
-                  >
-                    <span className="option-emoji">{opt.emoji}</span>
-                    <strong>{opt.title}</strong>
-                    <small>{opt.desc}</small>
-                  </button>
-                ))}
+                  { mode: 'fair', title: 'Semua Kebagian', desc: 'Acak merata tiap ronde' },
+                  { mode: 'random', title: 'Acak Bebas', desc: 'Murni keberuntungan' },
+                ].map((opt) => {
+                  const active = setupDraft.spinMode === opt.mode;
+                  return (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      aria-pressed={active}
+                      className={`option-card${active ? ' active' : ''}`}
+                      onClick={() => {
+                        SoundFX.click();
+                        setSetupDraft((prev) => ({ ...prev, spinMode: opt.mode }));
+                      }}
+                    >
+                      <strong>{opt.title}</strong>
+                      <small>{opt.desc}</small>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </fieldset>
 
-            <div className="rules-preview">
-              <div className="weight-pill weight-easy">🟢 Mudah: ±Rp2.000</div>
-              <div className="weight-pill weight-medium">🟡 Sedang: ±Rp4.000</div>
-              <div className="weight-pill weight-hard">🔴 Sulit: ±Rp6.000</div>
+            <div className="weight-summary" aria-label="Ringkasan bobot nilai">
+              <span>Bobot soal:</span>
+              <span>Mudah (+-Rp2.000)</span>
+              <span>Sedang (+-Rp4.000)</span>
+              <span>Sulit (+-Rp6.000)</span>
             </div>
 
             <div className="setup-cta">
-              <button className="btn btn-primary btn-lg btn-block" type="button" onClick={onStartGame}>
-                🚀 Mulai Main ULARZZ!
-              </button>
-              <button className="btn btn-ghost btn-block" type="button" onClick={onOpenRules}>
-                📖 Cara Main
+              <button className="btn btn-primary btn-lg btn-block" type="submit">
+                Mulai Main ULARZZ
               </button>
             </div>
           </section>
-        </div>
-      </div>
-    </main>
+        </form>
+      </main>
+
+      <footer className="page-footer">
+        <p>ULARZZ: Permainan ular tangga tebak-tebakan offline untuk keluarga.</p>
+      </footer>
+    </div>
   );
 }

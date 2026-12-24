@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatRupiah, tileToAmount, tileToRupiah } from '../utils/format';
+import { getInitials } from './Icons';
 
 export default function Leaderboard({ players, boardSize, activePlayerIndex }) {
   const sorted = players
@@ -9,47 +10,52 @@ export default function Leaderboard({ players, boardSize, activePlayerIndex }) {
   const totalEarnings = sorted.reduce((sum, item) => sum + item.earnings, 0);
 
   return (
-    <section className="card players-panel">
+    <section className="panel players-panel" aria-labelledby="heading-leaderboard">
       <div className="panel-title-row">
-        <h3>💰 Pendapatan Pemain</h3>
-        <span className="goal-pill">Finish: {tileToRupiah(boardSize)}</span>
+        <h2 id="heading-leaderboard" className="panel-heading">
+          Pendapatan Pemain
+        </h2>
+        <span className="status-chip">Finish: {tileToRupiah(boardSize)}</span>
       </div>
+
       <div className="leaderboard-list">
         {sorted.map(({ p, idx, earnings }, rank) => {
           const pct = Math.round((p.position / boardSize) * 100);
           const isActive = idx === activePlayerIndex;
-          const rankBadge = rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `#${rank + 1}`;
 
           return (
             <div
               key={p.id}
-              className={`player-card${isActive ? ' player-card-active' : ''}`}
+              className={`player-row${isActive ? ' player-row-active' : ''}`}
               style={{ '--player-color': p.color }}
             >
-              <div className="player-card-avatar" style={{ background: p.color }}>
-                {p.avatar}
-              </div>
-              <div className="player-card-info">
-                <div className="player-card-top">
-                  <strong>{p.name}</strong>
-                  <span className="player-earnings-badge">{formatRupiah(earnings)}</span>
+              <span className="token-disc-sm" style={{ backgroundColor: p.color }} aria-hidden="true">
+                {getInitials(p.name)}
+              </span>
+              <div className="player-row-info">
+                <div className="player-row-top">
+                  <strong>
+                    #{rank + 1} {p.name}
+                  </strong>
+                  <span className="player-earnings-value">{formatRupiah(earnings)}</span>
                 </div>
-                <div className="player-progress-track">
+                <div className="player-progress-track" aria-hidden="true">
                   <div className="player-progress-fill" style={{ width: `${pct}%`, background: p.color }} />
                 </div>
-                <div className="player-card-meta">
+                <div className="player-row-meta">
                   <span>
-                    {rankBadge} Kotak <b>{p.position}</b>/{boardSize}
+                    Kotak {p.position}/{boardSize}
                   </span>
-                  <span>✅ {p.stats.correct} benar</span>
+                  <span>{p.stats.correct} benar</span>
                 </div>
               </div>
             </div>
           );
         })}
       </div>
+
       <div className="leaderboard-total-row">
-        <span>💵 Total Semua Pemain</span>
+        <span>Total Semua Pemain</span>
         <strong>{formatRupiah(totalEarnings)}</strong>
       </div>
     </section>

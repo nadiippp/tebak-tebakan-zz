@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
 import { getTileCoords } from '../data/boards';
 import { tileToRupiah } from '../utils/format';
+import { getInitials } from './Icons';
 
 const CELL = 100;
-const TILE_PALETTE = ['#fff8e7', '#dcfce7', '#e0f2fe', '#fce7f3', '#fef3c7', '#ede9fe'];
+// Classic warm tabletop checkerboard tones (all verified >= 13.8:1 contrast with #231A12 ink)
+const TILE_PALETTE = ['#FBF4E4', '#E4EFE6', '#F3E6CE'];
 
 function tileCenterSVG(tileNum, cols, rows) {
   const { rowFromTop, col } = getTileCoords(tileNum, cols, rows);
@@ -24,9 +26,9 @@ function tileCenterPct(tileNum, cols, rows) {
 function getClusterOffset(indexInTile, countInTile) {
   if (countInTile <= 1) return { ox: 0, oy: 0 };
   if (countInTile === 2) {
-    return indexInTile === 0 ? { ox: -16, oy: -4 } : { ox: 16, oy: 6 };
+    return indexInTile === 0 ? { ox: -14, oy: -4 } : { ox: 14, oy: 6 };
   }
-  const radius = countInTile <= 4 ? 17 : 20;
+  const radius = countInTile <= 4 ? 15 : 18;
   const angle = (indexInTile / countInTile) * Math.PI * 2 - Math.PI / 4;
   return {
     ox: Math.cos(angle) * radius,
@@ -52,7 +54,7 @@ function LadderSvg({ ladder, cols, rows, isActive }) {
   const ex = end.x - ux * trim;
   const ey = end.y - uy * trim;
 
-  const halfWidth = 14;
+  const halfWidth = 13;
   const usableLen = Math.max(30, dist - trim * 2);
   const rungCount = Math.max(3, Math.floor(usableLen / 30));
 
@@ -76,8 +78,8 @@ function LadderSvg({ ladder, cols, rows, isActive }) {
     >
       {rungs.map((r, i) => (
         <React.Fragment key={i}>
-          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#78350f" strokeWidth={8} strokeLinecap="round" />
-          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#fbbf24" strokeWidth={4.2} strokeLinecap="round" />
+          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#5C3118" strokeWidth={7.5} strokeLinecap="round" />
+          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#D99B43" strokeWidth={3.8} strokeLinecap="round" />
         </React.Fragment>
       ))}
       {[-1, 1].map((side) => {
@@ -87,9 +89,9 @@ function LadderSvg({ ladder, cols, rows, isActive }) {
         const y2 = ey + py * halfWidth * side;
         return (
           <React.Fragment key={side}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#78350f" strokeWidth={10} strokeLinecap="round" />
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f59e0b" strokeWidth={5.8} strokeLinecap="round" />
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fde68a" strokeWidth={1.8} strokeLinecap="round" opacity={0.75} />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#5C3118" strokeWidth={9.5} strokeLinecap="round" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#C8822A" strokeWidth={5.2} strokeLinecap="round" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#F3D08E" strokeWidth={1.6} strokeLinecap="round" opacity={0.7} />
           </React.Fragment>
         );
       })}
@@ -125,34 +127,32 @@ function SnakeSvg({ snake, idx, cols, rows, isActive }) {
       className={`svg-snake${isActive ? ' svg-feature-active' : ''}`}
       filter="url(#board-drop-shadow)"
     >
-      <path d={pathD} fill="none" stroke="#1e293b" strokeWidth={20} strokeLinecap="round" />
-      <path d={pathD} fill="none" stroke={snake.color} strokeWidth={14.5} strokeLinecap="round" />
+      <path d={pathD} fill="none" stroke="#231A12" strokeWidth={19} strokeLinecap="round" />
+      <path d={pathD} fill="none" stroke={snake.color} strokeWidth={14} strokeLinecap="round" />
       <path
         d={pathD}
         fill="none"
         stroke={snake.stripe}
-        strokeWidth={9}
+        strokeWidth={8.5}
         strokeLinecap="round"
         strokeDasharray="4 16"
         opacity={0.9}
       />
-      <path d={pathD} fill="none" stroke="#ffffff" strokeWidth={2.2} strokeLinecap="round" opacity={0.35} />
-      <circle cx={tail.x} cy={tail.y} r={5.5} fill={snake.color} stroke="#1e293b" strokeWidth={2.5} />
+      <circle cx={tail.x} cy={tail.y} r={5.2} fill={snake.color} stroke="#231A12" strokeWidth={2.4} />
 
       <g transform={`translate(${head.x}, ${head.y}) rotate(${angleDeg})`}>
         <path
-          d="M 14 0 L 26 0 M 26 0 L 31 -4.5 M 26 0 L 31 4.5"
+          d="M 14 0 L 25 0 M 25 0 L 30 -4.2 M 25 0 L 30 4.2"
           fill="none"
-          stroke="#ef4444"
-          strokeWidth={2.6}
+          stroke="#B83B1F"
+          strokeWidth={2.5}
           strokeLinecap="round"
         />
-        <ellipse cx={2} cy={0} rx={15.5} ry={12.5} fill={snake.color} stroke="#1e293b" strokeWidth={3} />
-        {[-5.5, 5.5].map((ey) => (
+        <ellipse cx={2} cy={0} rx={15} ry={12} fill={snake.color} stroke="#231A12" strokeWidth={2.8} />
+        {[-5.2, 5.2].map((ey) => (
           <React.Fragment key={ey}>
-            <circle cx={4} cy={ey} r={4.5} fill="#ffffff" stroke="#1e293b" strokeWidth={1.5} />
-            <circle cx={5.6} cy={ey} r={2.2} fill="#0f172a" />
-            <circle cx={4.9} cy={ey - 1} r={0.9} fill="#ffffff" />
+            <circle cx={4} cy={ey} r={4.2} fill="#FFFFFF" stroke="#231A12" strokeWidth={1.5} />
+            <circle cx={5.4} cy={ey} r={2} fill="#231A12" />
           </React.Fragment>
         ))}
       </g>
@@ -174,7 +174,6 @@ export default function Board({
   const ladderStarts = useMemo(() => new Set(ladders.map((l) => l.from)), [ladders]);
   const snakeHeads = useMemo(() => new Set(snakes.map((s) => s.from)), [snakes]);
 
-  // Precompute grid tiles in top-to-bottom DOM order
   const tiles = useMemo(() => {
     const list = [];
     for (let r = 0; r < rows; r++) {
@@ -182,7 +181,7 @@ export default function Board({
       for (let c = 0; c < cols; c++) {
         const posInRow = rowFromBottom % 2 === 0 ? c : cols - 1 - c;
         const tileNum = rowFromBottom * cols + posInRow + 1;
-        const bg = TILE_PALETTE[(rowFromBottom * 3 + c) % TILE_PALETTE.length];
+        const bg = TILE_PALETTE[(rowFromBottom + c) % TILE_PALETTE.length];
         let arrow = null;
         if (tileNum !== 1 && tileNum !== size) {
           if (posInRow === cols - 1 && tileNum < size) arrow = '↑';
@@ -194,7 +193,6 @@ export default function Board({
     return list;
   }, [cols, rows, size]);
 
-  // Compute pawn coordinates with neat cluster offsets on shared tiles
   const pawnLayout = useMemo(() => {
     const groups = new Map();
     players.forEach((p) => {
@@ -208,7 +206,9 @@ export default function Board({
       const isClustered = group.length >= 2;
       group.forEach((p, idx) => {
         const isSlidingTarget =
-          pawnMotion && pawnMotion.playerId === p.id && (pawnMotion.kind === 'climbing' || pawnMotion.kind === 'sliding');
+          pawnMotion &&
+          pawnMotion.playerId === p.id &&
+          (pawnMotion.kind === 'climbing' || pawnMotion.kind === 'sliding');
         const { ox, oy } = isSlidingTarget ? { ox: 0, oy: 0 } : getClusterOffset(idx, group.length);
         map.set(p.id, { leftPct, topPct, ox, oy, isClustered });
       });
@@ -217,10 +217,9 @@ export default function Board({
   }, [players, cols, rows, pawnMotion]);
 
   return (
-    <section className="board-section">
+    <section className="board-section" aria-label={`Papan ular tangga ${size} kotak`}>
       <div className="board-frame">
         <div className="board-wrapper">
-          {/* Grid Tiles */}
           <div
             className="board-grid"
             data-size={size}
@@ -249,24 +248,28 @@ export default function Board({
                   }${pulseClass}`}
                   style={{ backgroundColor: bg }}
                 >
-                  <span className="tile-num tile-rupiah">{tileToRupiah(tileNum)}</span>
-                  {tileNum === 1 && <span className="tile-special-badge">🏁 START</span>}
-                  {tileNum === size && <span className="tile-special-badge">🏆 FINISH</span>}
-                  {arrow && <span className="tile-arrow">{arrow}</span>}
+                  <span className="tile-num">{tileToRupiah(tileNum)}</span>
+                  {tileNum === 1 && <span className="tile-special-badge">START</span>}
+                  {tileNum === size && <span className="tile-special-badge tile-finish-badge">FINISH</span>}
+                  {arrow && (
+                    <span className="tile-arrow" aria-hidden="true">
+                      {arrow}
+                    </span>
+                  )}
                 </div>
               );
             })}
           </div>
 
-          {/* SVG Ladders & Snakes */}
           <svg
             className="board-svg"
             viewBox={`0 0 ${cols * CELL} ${rows * CELL}`}
             preserveAspectRatio="none"
+            aria-hidden="true"
           >
             <defs>
               <filter id="board-drop-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx={0} dy={4} stdDeviation={3.5} floodColor="#0f172a" floodOpacity={0.28} />
+                <feDropShadow dx={0} dy={3} stdDeviation={2.5} floodColor="#231A12" floodOpacity={0.26} />
               </filter>
             </defs>
             <g className="svg-ladders-layer">
@@ -294,10 +297,15 @@ export default function Board({
             </g>
           </svg>
 
-          {/* Animated Pawns */}
           <div className="board-pawns">
             {players.map((p) => {
-              const pos = pawnLayout.get(p.id) || { leftPct: 0, topPct: 0, ox: 0, oy: 0, isClustered: false };
+              const pos = pawnLayout.get(p.id) || {
+                leftPct: 0,
+                topPct: 0,
+                ox: 0,
+                oy: 0,
+                isClustered: false,
+              };
               const motionKind = pawnMotion && pawnMotion.playerId === p.id ? pawnMotion.kind : null;
               const transition =
                 motionKind === 'climbing'
@@ -323,7 +331,7 @@ export default function Board({
                   }}
                 >
                   <div className="pawn-disc">
-                    <span className="pawn-avatar">{p.avatar}</span>
+                    <span className="pawn-initials">{getInitials(p.name)}</span>
                   </div>
                   <span className="pawn-label">{p.name}</span>
                 </div>
@@ -332,7 +340,6 @@ export default function Board({
           </div>
         </div>
 
-        {/* Floating Event Toast */}
         {toast && (
           <div className={`board-toast toast-${toast.variant}`} role="status" aria-live="polite">
             {toast.message}

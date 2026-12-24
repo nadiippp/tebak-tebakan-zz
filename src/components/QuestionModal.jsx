@@ -2,10 +2,11 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { SoundFX } from '../utils/audio';
 import { Confetti } from '../utils/confetti';
 import { formatRupiah, tileToAmount } from '../utils/format';
+import { IconCheck, IconClose, getInitials } from './Icons';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const COLOR_CLASSES = ['opt-a', 'opt-b', 'opt-c', 'opt-d'];
-const AUTO_MOVE_DELAY_MS = 1800; // Jeda baca hasil jawaban sebelum bidak bergerak otomatis
+const AUTO_MOVE_DELAY_MS = 1800;
 
 export default function QuestionModal({
   isOpen,
@@ -50,7 +51,6 @@ export default function QuestionModal({
     [question]
   );
 
-  // Cleanup auto-move timeout when modal closes or unmounts
   useEffect(() => {
     return () => {
       if (autoMoveTimerRef.current) {
@@ -60,7 +60,6 @@ export default function QuestionModal({
     };
   }, [isOpen, question]);
 
-  // Reset state whenever a new question opens
   useEffect(() => {
     if (!isOpen || !question) return;
     answeredRef.current = false;
@@ -94,14 +93,13 @@ export default function QuestionModal({
 
       if (leftMs <= 0) {
         clearInterval(interval);
-        handleSelect(-1); // timeout
+        handleSelect(-1);
       }
     }, 80);
 
     return () => clearInterval(interval);
   }, [isOpen, question, timerSeconds, handleSelect]);
 
-  // Keyboard shortcuts A/B/C/D or 1/2/3/4
   useEffect(() => {
     if (!isOpen || !question) return;
     const onKeyDown = (e) => {
@@ -127,21 +125,23 @@ export default function QuestionModal({
       <div className="modal-card modal-question-card">
         <div className="question-topbar">
           <div className="question-player-chip">
-            <span>{player.avatar}</span>
+            <span className="token-disc-sm" style={{ backgroundColor: player.color }}>
+              {getInitials(player.name)}
+            </span>
             <strong>{player.name}</strong>
           </div>
           <div className="question-badges">
-            <span className="q-badge q-badge-cat">
-              {question.category === 'math' ? '🔢 Matematika' : '🌍 Umum'}
+            <span className="status-chip">
+              {question.category === 'math' ? 'Matematika' : 'Umum'}
             </span>
-            <span className="q-badge q-badge-weight" data-level={question.weight.key}>
-              {question.weight.emoji} {question.weight.label} (±{stepRupiah})
+            <span className="status-chip status-chip-weight" data-level={question.weight.key}>
+              {question.weight.label} (+-{stepRupiah})
             </span>
           </div>
         </div>
 
         {timerSeconds > 0 && (
-          <div className="q-timer-wrap">
+          <div className="q-timer-wrap" aria-label={`Sisa waktu ${secsLeft} detik`}>
             <div className="q-timer-track">
               <div
                 className={`q-timer-bar${
@@ -185,16 +185,22 @@ export default function QuestionModal({
         </div>
 
         {isAnswered && (
-          <div className={`question-feedback ${isCorrect ? 'feedback-correct' : 'feedback-wrong'}`}>
+          <div
+            className={`question-feedback ${isCorrect ? 'feedback-correct' : 'feedback-wrong'}`}
+            role="status"
+            aria-live="polite"
+          >
             <div className="feedback-content">
-              <span className="feedback-icon">{isCorrect ? '🎉' : isTimeout ? '⏰' : '😅'}</span>
+              <span className="feedback-icon-mark" aria-hidden="true">
+                {isCorrect ? <IconCheck /> : <IconClose />}
+              </span>
               <div>
                 <strong>
                   {isCorrect
-                    ? `BENAR! ${player.name} maju +${steps} (+${stepRupiah})!`
+                    ? `Benar. ${player.name} maju +${steps} (+${stepRupiah}).`
                     : isTimeout
-                    ? `WAKTU HABIS! ${player.name} mundur −${steps} (−${stepRupiah})!`
-                    : `KURANG TEPAT! ${player.name} mundur −${steps} (−${stepRupiah})!`}
+                    ? `Waktu habis. ${player.name} mundur -${steps} (-${stepRupiah}).`
+                    : `Kurang tepat. ${player.name} mundur -${steps} (-${stepRupiah}).`}
                 </strong>
                 <p>
                   {isCorrect
@@ -203,7 +209,7 @@ export default function QuestionModal({
                 </p>
               </div>
             </div>
-            <span className="meta-badge">🚀 Bidak bergerak otomatis...</span>
+            <span className="auto-move-label">Bidak bergerak otomatis...</span>
           </div>
         )}
       </div>

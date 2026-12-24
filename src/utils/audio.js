@@ -1,5 +1,5 @@
 /**
- * ULARZZ — Web Audio API Sound Effects Synthesizer (100% offline!)
+ * ULARZZ: Web Audio API Sound Effects Synthesizer (offline)
  */
 let ctx = null;
 let muted = false;

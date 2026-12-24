@@ -1,5 +1,5 @@
 /**
- * ULARZZ — Currency Helpers (Rp1.000 per kotak -> Rp100.000 di kotak 100)
+ * ULARZZ: Currency Helpers (Rp1.000 per kotak, Rp100.000 di kotak 100)
  */
 export const VALUE_PER_TILE = 1000;
 

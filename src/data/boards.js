@@ -1,5 +1,5 @@
 /**
- * ULARZZ — Board Configurations (36, 64, 100 tiles)
+ * ULARZZ: Board Configurations (36, 64, 100 tiles)
  * Guaranteed non-overlapping ladders & snakes, never starting on 1 or ending/starting on FINISH.
  */
 export const ULARZZ_BOARDS = {

@@ -1,5 +1,5 @@
 /**
- * ULARZZ — Lightweight Confetti Burst Engine
+ * ULARZZ: Lightweight Confetti Burst Engine
  */
 const colors = ['#facc15', '#fb7185', '#38bdf8', '#4ade80', '#c084fc', '#fb923c', '#2dd4bf'];
 let particles = [];

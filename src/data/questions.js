@@ -1,5 +1,5 @@
 /**
- * ULARZZ — Question Bank (Umum Semua Umur + Matematika Penjumlahan & Pengurangan < 100)
+ * ULARZZ: Question Bank (Umum Semua Umur + Matematika Penjumlahan & Pengurangan < 100)
  *
  * Weight levels:
  *   - easy   : ±2 langkah
@@ -8,9 +8,9 @@
  */
 const ULARZZ_QUESTIONS = (function () {
   const WEIGHTS = {
-    easy: { key: 'easy', label: 'Mudah', emoji: '🟢', steps: 2 },
-    medium: { key: 'medium', label: 'Sedang', emoji: '🟡', steps: 4 },
-    hard: { key: 'hard', label: 'Sulit', emoji: '🔴', steps: 6 },
+    easy: { key: 'easy', label: 'Mudah', steps: 2 },
+    medium: { key: 'medium', label: 'Sedang', steps: 4 },
+    hard: { key: 'hard', label: 'Sulit', steps: 6 },
   };
 
   // ==================== PERTANYAAN UMUM (240 SOAL TERVERIFIKASI) ====================
@@ -490,7 +490,7 @@ const ULARZZ_QUESTIONS = (function () {
         topic: 'Tebak Seru',
         q: 'Benda apa yang semakin sering dipakai untuk mengeringkan, justru semakin basah?',
         options: ['Handuk', 'Payung', 'Batu', 'Kipas'],
-        info: 'Handuk menyerap air saat mengeringkan badan, jadi handuknya makin basah! 😄',
+        info: 'Handuk menyerap air saat mengeringkan badan, jadi handuknya makin basah.',
       },
     ],
 
@@ -559,7 +559,7 @@ const ULARZZ_QUESTIONS = (function () {
         topic: 'Hewan',
         q: 'Hewan apa yang merupakan mamalia laut terbesar yang pernah hidup di Bumi?',
         options: ['Paus Biru', 'Hiu Paus', 'Lumba-lumba', 'Singa Laut'],
-        info: 'Paus biru panjangnya bisa mencapai 30 meter — sepanjang 3 bus!',
+        info: 'Paus biru panjangnya bisa mencapai 30 meter, sepanjang 3 bus!',
       },
       {
         topic: 'Waktu',
@@ -955,19 +955,19 @@ const ULARZZ_QUESTIONS = (function () {
         topic: 'Musik',
         q: 'Lagu anak-anak "Balonku Ada Lima" menyebutkan balon warna apa yang meletus "DOR!"?',
         options: ['Hijau', 'Merah muda', 'Kuning', 'Biru'],
-        info: '"Meletus balon hijau, DOR! Hatiku sangat kacau~" 🎈',
+        info: '"Meletus balon hijau, DOR! Hatiku sangat kacau."',
       },
       {
         topic: 'Tebak Seru',
         q: 'Jika kamu ikut lomba lari dan berhasil menyalip orang di posisi ke-2, sekarang kamu di posisi ke berapa?',
         options: ['Posisi ke-2', 'Posisi ke-1', 'Posisi ke-3', 'Posisi terakhir'],
-        info: 'Kamu mengambil alih posisi orang ke-2, bukan orang ke-1! Banyak yang suka terjebak nih 😄',
+        info: 'Kamu mengambil alih posisi orang ke-2, bukan orang ke-1.',
       },
       {
         topic: 'Tebak Seru',
         q: 'Manakah yang lebih berat: 1 kilogram kapas atau 1 kilogram besi?',
         options: ['Sama beratnya (sama-sama 1 kg)', '1 kg besi lebih berat', '1 kg kapas lebih berat', 'Tergantung warnanya'],
-        info: 'Keduanya sama-sama 1 kilogram — hanya ukurannya saja yang berbeda! 😄',
+        info: 'Keduanya sama-sama 1 kilogram, hanya ukurannya saja yang berbeda.',
       },
     ],
 
@@ -1138,7 +1138,7 @@ const ULARZZ_QUESTIONS = (function () {
         topic: 'Musik',
         q: 'Berapa jumlah nada dasar dalam tangga nada diatonis mayor (Do-Re-Mi-Fa-Sol-La-Si)?',
         options: ['7 nada', '5 nada', '8 nada', '12 nada'],
-        info: 'Do, Re, Mi, Fa, Sol, La, Si — lalu kembali ke Do tinggi (oktaf).',
+        info: 'Do, Re, Mi, Fa, Sol, La, Si, lalu kembali ke Do tinggi (oktaf).',
       },
       {
         topic: 'Sains',
@@ -1270,7 +1270,7 @@ const ULARZZ_QUESTIONS = (function () {
         topic: 'Geografi',
         q: 'Apa ibu kota negara Kanada?',
         options: ['Ottawa', 'Toronto', 'Vancouver', 'Montreal'],
-        info: 'Sama seperti Australia (Canberra), banyak yang mengira Toronto — padahal ibu kotanya Ottawa!',
+        info: 'Sama seperti Australia (Canberra), banyak yang mengira Toronto, padahal ibu kotanya Ottawa!',
       },
       {
         topic: 'Geografi',
@@ -1450,7 +1450,7 @@ const ULARZZ_QUESTIONS = (function () {
         topic: 'Tebak Seru',
         q: 'Dalam satu tahun kalender Masehi, ada berapa bulan yang memiliki TEPAT 28 hari atau lebih?',
         options: ['Semua 12 bulan!', 'Hanya 1 bulan (Februari)', '6 bulan', '7 bulan'],
-        info: 'Semua 12 bulan pasti punya 28 hari (bahkan lebih — 28, 30, atau 31)! 😄',
+        info: 'Semua 12 bulan pasti punya 28 hari (bahkan lebih: 28, 30, atau 31).',
       },
     ],
   };

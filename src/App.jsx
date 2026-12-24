@@ -5,23 +5,29 @@ import { SoundFX } from './utils/audio';
 import { Confetti } from './utils/confetti';
 import { formatRupiah, tileToAmount, tileToRupiah } from './utils/format';
 
-import SetupScreen from './components/SetupScreen';
+import SetupScreen, { TOKEN_COLORS } from './components/SetupScreen';
 import Board from './components/Board';
 import Leaderboard from './components/Leaderboard';
 import SpinWheelModal from './components/SpinWheelModal';
 import QuestionModal from './components/QuestionModal';
 import WinnerModal from './components/WinnerModal';
 import RulesModal from './components/RulesModal';
+import {
+  IconBoardMark,
+  IconBook,
+  IconHome,
+  IconMenu,
+  IconMoon,
+  IconShuffle,
+  IconSoundOff,
+  IconSoundOn,
+  IconSun,
+  IconWheel,
+  getInitials,
+} from './components/Icons';
 
-const SAVE_KEY = 'ularzz_react_save_v1';
-const AVATARS = ['🦁', '🐼', '🦊', '🐸', '🦄', '🐙', '🦖', '🐝', '🐧', '🐰', '🐯', '🐨'];
-const PLAYER_COLORS = [
-  '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-  '#ec4899', '#06b6d4', '#f97316', '#84cc16', '#6366f1',
-];
-const DEFAULT_NAMES = [
-  'Kakak', 'Adik', 'Ayah', 'Bunda', 'Paman', 'Tante', 'Kakek', 'Nenek', 'Sepupu 1', 'Sepupu 2',
-];
+const SAVE_KEY = 'ularzz_react_save_v2';
+const THEME_KEY = 'ularzz_theme_v1';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -33,9 +39,7 @@ function createInitialDraft() {
     spinMode: 'fair',
     players: Array.from({ length: 10 }, (_, i) => ({
       name: '',
-      placeholder: DEFAULT_NAMES[i],
-      avatarIndex: i % AVATARS.length,
-      color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+      colorIndex: i % TOKEN_COLORS.length,
     })),
   };
 }
@@ -52,27 +56,59 @@ function readSavedSnapshot() {
   }
 }
 
+function readInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore
+  }
+  return 'light';
+}
+
 export default function App() {
   const [setupDraft, setSetupDraft] = useState(createInitialDraft);
-  const [screen, setScreen] = useState('setup'); // 'setup' | 'game'
+  const [setupError, setSetupError] = useState('');
+  const [screen, setScreen] = useState('setup');
   const [game, setGame] = useState(null);
+  const [theme, setTheme] = useState(readInitialTheme);
   const [muted, setMuted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showWheel, setShowWheel] = useState(false);
   const [showWinner, setShowWinner] = useState(false);
   const [savedMeta, setSavedMeta] = useState(null);
 
-  // Ephemeral visual animation states
-  const [pawnMotion, setPawnMotion] = useState(null); // { playerId, kind: 'hopping' | 'climbing' | 'sliding' }
-  const [pulsedTile, setPulsedTile] = useState(null); // { tile, kind }
-  const [activeFeature, setActiveFeature] = useState(null); // { kind: 'ladder' | 'snake', from }
-  const [toast, setToast] = useState(null); // { message, variant }
+  const [pawnMotion, setPawnMotion] = useState(null);
+  const [pulsedTile, setPulsedTile] = useState(null);
+  const [activeFeature, setActiveFeature] = useState(null);
+  const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+
+  // Sync theme attribute on <html>
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  // Escape closes mobile nav menu
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const refreshSavedMeta = useCallback(() => {
     const snap = readSavedSnapshot();
     if (snap) {
-      setSavedMeta(`${snap.players.length} Pemain • Papan ${snap.boardSize} Kotak • Giliran #${snap.turnNumber}`);
+      setSavedMeta(`${snap.players.length} Pemain, Papan ${snap.boardSize} Kotak, Giliran #${snap.turnNumber}`);
     } else {
       setSavedMeta(null);
     }
@@ -81,6 +117,11 @@ export default function App() {
   useEffect(() => {
     refreshSavedMeta();
   }, [refreshSavedMeta]);
+
+  const toggleTheme = () => {
+    SoundFX.click();
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  };
 
   const persistGame = useCallback((nextGame) => {
     if (!nextGame || nextGame.phase === 'WINNER') return;
@@ -96,7 +137,7 @@ export default function App() {
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot));
     } catch {
-      // Ignore storage errors
+      // ignore
     }
   }, []);
 
@@ -125,14 +166,26 @@ export default function App() {
   // ==================== START / RESUME / RESTART ====================
 
   const handleStartGame = () => {
+    const activeDrafts = setupDraft.players.slice(0, setupDraft.playerCount);
+    const resolvedNames = activeDrafts.map((d, i) => d.name.trim() || `Pemain ${i + 1}`);
+    const lowerSet = new Set();
+    for (const name of resolvedNames) {
+      const key = name.toLowerCase();
+      if (lowerSet.has(key)) {
+        setSetupError(`Nama "${name}" dipakai lebih dari satu pemain. Bedakan nama panggilan agar mudah dibaca.`);
+        return;
+      }
+      lowerSet.add(key);
+    }
+
+    setSetupError('');
     SoundFX.click();
     resetUsed();
 
-    const players = setupDraft.players.slice(0, setupDraft.playerCount).map((d, i) => ({
+    const players = activeDrafts.map((d, i) => ({
       id: `p_${i + 1}`,
-      name: d.name.trim() || d.placeholder,
-      avatar: AVATARS[d.avatarIndex],
-      color: d.color,
+      name: resolvedNames[i],
+      color: TOKEN_COLORS[d.colorIndex % TOKEN_COLORS.length].hex,
       position: 1,
       stats: {
         turns: 0,
@@ -158,12 +211,13 @@ export default function App() {
       currentQuestion: null,
       lastAnswerCorrect: null,
       remainingTurnPool: players.map((_, idx) => idx),
-      logs: [`🎉 Permainan ULARZZ (${setupDraft.boardSize} kotak) dimulai dengan ${players.length} pemain!`],
+      logs: [],
       winnerId: null,
     };
 
     setGame(newGame);
     setShowWinner(false);
+    setMobileMenuOpen(false);
     setScreen('game');
     persistGame(newGame);
   };
@@ -183,6 +237,7 @@ export default function App() {
       winnerId: null,
     });
     setShowWinner(false);
+    setMobileMenuOpen(false);
     setScreen('game');
   };
 
@@ -220,7 +275,7 @@ export default function App() {
       lastAnswerCorrect: null,
       remainingTurnPool: resetPlayers.map((_, idx) => idx),
       winnerId: null,
-      logs: [`🔄 Ronde baru ULARZZ (${game.boardSize} kotak) dimulai!`],
+      logs: [],
     };
 
     setShowWinner(false);
@@ -231,6 +286,7 @@ export default function App() {
   const handleBackToLobby = (discard = false) => {
     setShowWheel(false);
     setShowWinner(false);
+    setMobileMenuOpen(false);
     if (discard) clearSave();
     setScreen('setup');
     refreshSavedMeta();
@@ -267,7 +323,7 @@ export default function App() {
     SoundFX.wheelWin();
     const chosenIdx = pickNextPlayerIndex();
     const chosen = game.players[chosenIdx];
-    showBoardToast(`🎯 Giliran ${chosen.avatar} ${chosen.name}!`, 'info');
+    showBoardToast(`Giliran ${chosen.name}`, 'info');
     setGame((prev) => {
       if (!prev) return prev;
       const next = { ...prev, activePlayerIndex: chosenIdx, phase: 'CHOOSE_CATEGORY' };
@@ -355,17 +411,17 @@ export default function App() {
 
     let currentPos = startPos;
     let logMsg = '';
+    const deltaRp = formatRupiah(tileToAmount(steps));
 
     if (pathTiles.length === 0 && !isForward) {
-      showBoardToast(`😅 ${player.avatar} ${player.name} tetap aman di ${tileToRupiah(1)}!`, 'info');
-      logMsg = `${player.avatar} ${player.name} salah (−${formatRupiah(tileToAmount(steps))}), tetap di ${tileToRupiah(1)}.`;
+      showBoardToast(`${player.name} tetap di ${tileToRupiah(1)}.`, 'info');
+      logMsg = `${player.name} salah (-${deltaRp}), tetap di ${tileToRupiah(1)}.`;
       await sleep(750);
     } else {
-      const deltaRp = formatRupiah(tileToAmount(steps));
       showBoardToast(
         isForward
-          ? `🚀 ${player.avatar} ${player.name} maju +${steps} (+${deltaRp})!`
-          : `⏪ ${player.avatar} ${player.name} mundur −${steps} (−${deltaRp})!`,
+          ? `${player.name} maju +${steps} (+${deltaRp})`
+          : `${player.name} mundur -${steps} (-${deltaRp})`,
         isForward ? 'good' : 'bad'
       );
 
@@ -391,20 +447,16 @@ export default function App() {
       }
 
       logMsg = isForward
-        ? `${player.avatar} ${player.name} benar (+${deltaRp}) → ${tileToRupiah(currentPos)}`
-        : `${player.avatar} ${player.name} salah (−${deltaRp}) → ${tileToRupiah(currentPos)}`;
+        ? `${player.name} benar (+${deltaRp}) ke ${tileToRupiah(currentPos)}`
+        : `${player.name} salah (-${deltaRp}) ke ${tileToRupiah(currentPos)}`;
     }
 
-    // Check Ladder or Snake
     const ladder = board.ladders.find((l) => l.from === currentPos);
     const snake = board.snakes.find((s) => s.from === currentPos);
-    let climbedLadder = false;
-    let bittenSnake = false;
 
     if (ladder) {
-      climbedLadder = true;
       showBoardToast(
-        `🪜 YEAY! ${player.name} naik tangga ${tileToRupiah(ladder.from)} → ${tileToRupiah(ladder.to)}!`,
+        `Naik tangga: ${player.name} dari ${tileToRupiah(ladder.from)} ke ${tileToRupiah(ladder.to)}`,
         'ladder'
       );
       Confetti.burst(55, 0.4);
@@ -432,11 +484,10 @@ export default function App() {
       setPawnMotion(null);
       setActiveFeature(null);
       triggerPulseTile(ladder.to, 'ladder');
-      logMsg += ` → 🪜 Naik ke ${tileToRupiah(ladder.to)}!`;
+      logMsg += `, naik tangga ke ${tileToRupiah(ladder.to)}.`;
     } else if (snake) {
-      bittenSnake = true;
       showBoardToast(
-        `🐍 WADUH! ${player.name} kena ular ${tileToRupiah(snake.from)} → ${tileToRupiah(snake.to)}!`,
+        `Kena ular: ${player.name} turun dari ${tileToRupiah(snake.from)} ke ${tileToRupiah(snake.to)}`,
         'snake'
       );
       setActiveFeature({ kind: 'snake', from: snake.from });
@@ -463,12 +514,11 @@ export default function App() {
       setPawnMotion(null);
       setActiveFeature(null);
       triggerPulseTile(snake.to, 'snake');
-      logMsg += ` → 🐍 Turun ke ${tileToRupiah(snake.to)}!`;
+      logMsg += `, turun ular ke ${tileToRupiah(snake.to)}.`;
     }
 
-    // Check win condition
     if (currentPos >= board.size) {
-      const winLog = `🏆 ${player.avatar} ${player.name} FINISH (${tileToRupiah(currentPos)}) & MENJADI JUARA ULARZZ!`;
+      const winLog = `${player.name} mencapai FINISH (${tileToRupiah(currentPos)}) dan menang.`;
       clearSave();
       setGame((prev) => {
         if (!prev) return prev;
@@ -482,7 +532,6 @@ export default function App() {
       return;
     }
 
-    // Advance to next turn
     setGame((prev) => {
       if (!prev) return prev;
       const nextLogs = [logMsg, ...prev.logs].slice(0, 30);
@@ -509,19 +558,17 @@ export default function App() {
 
   return (
     <>
-      <div className="bg-ambient" aria-hidden="true">
-        <div className="orb orb-1" />
-        <div className="orb orb-2" />
-        <div className="orb orb-3" />
-      </div>
-
       <canvas id="confetti-canvas" aria-hidden="true" />
 
       {screen === 'setup' && (
         <SetupScreen
           setupDraft={setupDraft}
           setSetupDraft={setSetupDraft}
+          setupError={setupError}
+          setSetupError={setSetupError}
           savedMeta={savedMeta}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onResumeSaved={handleResumeSaved}
           onDiscardSaved={handleDiscardSaved}
           onStartGame={handleStartGame}
@@ -533,49 +580,78 @@ export default function App() {
       )}
 
       {screen === 'game' && game && boardConfig && (
-        <div className="screen screen-active">
+        <div className="page-shell arena-shell">
           <header className="topbar">
             <div className="topbar-left">
-              <div className="brand-mini">
-                <span>🐍</span>
-                <strong>
-                  ULAR<span>ZZ</span>
-                </strong>
+              <div className="brand-lockup">
+                <IconBoardMark />
+                <h1 className="brand-wordmark brand-h1">ULARZZ</h1>
               </div>
-              <span className="meta-badge">{boardConfig.label}</span>
-              <span className="meta-badge">Giliran #{game.turnNumber}</span>
-              <span className="meta-badge">⚛️ React</span>
+              <span className="status-chip">{boardConfig.label}</span>
+              <span className="status-chip">Giliran #{game.turnNumber}</span>
             </div>
-            <div className="topbar-right">
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm mobile-menu-trigger"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="arena-nav-actions"
+              onClick={() => {
+                SoundFX.click();
+                setMobileMenuOpen((v) => !v);
+              }}
+            >
+              <IconMenu />
+              <span>Menu</span>
+            </button>
+
+            <nav
+              id="arena-nav-actions"
+              className={`topbar-right${mobileMenuOpen ? ' topbar-right-open' : ''}`}
+              aria-label="Kontrol permainan"
+            >
               <button
-                className="btn btn-ghost btn-sm"
+                className="btn btn-secondary btn-sm"
                 type="button"
-                title="Suara On/Off"
-                onClick={() => setMuted(SoundFX.toggleMute())}
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
               >
-                {muted ? '🔇 Bisu' : '🔊 Suara'}
+                {theme === 'dark' ? <IconSun /> : <IconMoon />}
+                <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
               </button>
               <button
-                className="btn btn-ghost btn-sm"
+                className="btn btn-secondary btn-sm"
+                type="button"
+                aria-pressed={muted}
+                onClick={() => setMuted(SoundFX.toggleMute())}
+              >
+                {muted ? <IconSoundOff /> : <IconSoundOn />}
+                <span>{muted ? 'Bisu' : 'Suara'}</span>
+              </button>
+              <button
+                className="btn btn-secondary btn-sm"
                 type="button"
                 onClick={() => {
                   SoundFX.click();
+                  setMobileMenuOpen(false);
                   setShowRules(true);
                 }}
               >
-                📖 Aturan
+                <IconBook />
+                <span>Aturan</span>
               </button>
               <button
-                className="btn btn-ghost btn-sm"
+                className="btn btn-secondary btn-sm"
                 type="button"
                 onClick={() => {
                   SoundFX.click();
                   handleBackToLobby(false);
                 }}
               >
-                🏠 Menu
+                <IconHome />
+                <span>Lobby</span>
               </button>
-            </div>
+            </nav>
           </header>
 
           <main className="arena-layout">
@@ -589,17 +665,15 @@ export default function App() {
               toast={toast}
             />
 
-            <aside className="sidebar">
-              {/* Action Panel */}
-              <section className="card action-panel">
+            <aside className="sidebar" aria-label="Panel giliran dan skor">
+              <section className="panel action-panel" aria-live="polite">
                 {game.phase === 'SPIN' && (
                   <div className="phase-block phase-spin">
-                    <span className="phase-tag">LANGKAH 1 • PILIH PEMAIN</span>
-                    <h3>Siapa giliran berikutnya?</h3>
+                    <h2 className="panel-heading">Tentukan Giliran</h2>
                     <p className="phase-desc">
                       {game.spinMode === 'fair'
-                        ? `Mode Adil • Sisa ${game.remainingTurnPool.length || game.players.length} pemain di ronde ini`
-                        : 'Mode Acak Bebas • Siapa saja bisa terpilih!'}
+                        ? `Mode Semua Kebagian: sisa ${game.remainingTurnPool.length || game.players.length} pemain di ronde ini.`
+                        : 'Mode Acak Bebas: semua pemain berpeluang terpilih.'}
                     </p>
                     <button
                       className="btn btn-primary btn-lg btn-block"
@@ -609,48 +683,49 @@ export default function App() {
                         setShowWheel(true);
                       }}
                     >
-                      🎡 SPIN THE WHEEL!
+                      <IconWheel />
+                      <span>SPIN THE WHEEL!</span>
                     </button>
-                    <button className="btn btn-ghost btn-sm btn-block" type="button" onClick={handleQuickPick}>
-                      ⚡ Acak Cepat (Tanpa Roda)
+                    <button
+                      className="btn btn-secondary btn-sm btn-block"
+                      type="button"
+                      onClick={handleQuickPick}
+                    >
+                      <IconShuffle />
+                      <span>Acak Cepat Tanpa Roda</span>
                     </button>
                   </div>
                 )}
 
                 {game.phase === 'CHOOSE_CATEGORY' && activePlayer && (
                   <div className="phase-block">
-                    <span className="phase-tag">LANGKAH 2 • PILIH KATEGORI</span>
-                    <div className="active-player-banner" style={{ '--p-color': activePlayer.color }}>
-                      <span className="banner-avatar">{activePlayer.avatar}</span>
+                    <h2 className="panel-heading">Pilih Kategori Soal</h2>
+                    <div className="active-player-banner">
+                      <span className="token-disc-md" style={{ backgroundColor: activePlayer.color }}>
+                        {getInitials(activePlayer.name)}
+                      </span>
                       <div>
                         <small>Giliran Sekarang</small>
                         <strong>{activePlayer.name}</strong>
                       </div>
                       <span className="banner-pos">{tileToRupiah(activePlayer.position)}</span>
                     </div>
-                    <p className="phase-desc">Pilih jenis pertanyaan yang mau kamu jawab:</p>
                     <div className="choice-stack">
                       <button
-                        className="big-choice-btn choice-general"
+                        className="choice-btn choice-general"
                         type="button"
                         onClick={() => handleSelectCategory('general')}
                       >
-                        <span className="big-choice-icon">🌍</span>
-                        <div>
-                          <strong>Pertanyaan Umum</strong>
-                          <small>Pengetahuan seru untuk semua umur</small>
-                        </div>
+                        <strong>Pertanyaan Umum</strong>
+                        <small>Pengetahuan ringan untuk semua umur</small>
                       </button>
                       <button
-                        className="big-choice-btn choice-math"
+                        className="choice-btn choice-math"
                         type="button"
                         onClick={() => handleSelectCategory('math')}
                       >
-                        <span className="big-choice-icon">🔢</span>
-                        <div>
-                          <strong>Matematika</strong>
-                          <small>Penjumlahan &amp; pengurangan &lt; 100</small>
-                        </div>
+                        <strong>Matematika</strong>
+                        <small>Penjumlahan dan pengurangan di bawah 100</small>
                       </button>
                     </div>
                   </div>
@@ -658,19 +733,21 @@ export default function App() {
 
                 {game.phase === 'CHOOSE_WEIGHT' && activePlayer && (
                   <div className="phase-block">
-                    <span className="phase-tag">LANGKAH 3 • PILIH BOBOT SOAL</span>
-                    <div className="active-player-banner" style={{ '--p-color': activePlayer.color }}>
-                      <span className="banner-avatar">{activePlayer.avatar}</span>
+                    <h2 className="panel-heading">Pilih Bobot Nilai</h2>
+                    <div className="active-player-banner">
+                      <span className="token-disc-md" style={{ backgroundColor: activePlayer.color }}>
+                        {getInitials(activePlayer.name)}
+                      </span>
                       <div>
                         <small>
-                          {game.selectedCategory === 'math' ? '🔢 Matematika (< 100)' : '🌍 Pertanyaan Umum'}
+                          {game.selectedCategory === 'math' ? 'Matematika (< 100)' : 'Pertanyaan Umum'}
                         </small>
                         <strong>{activePlayer.name}</strong>
                       </div>
                       <span className="banner-pos">{tileToRupiah(activePlayer.position)}</span>
                     </div>
                     <p className="phase-desc">
-                      Makin tinggi bobot, makin jauh maju — tapi kalau salah mundurnya juga jauh!
+                      Jawaban benar menambah nilai, jawaban salah mengurangi nilai sesuai bobot.
                     </p>
                     <div className="weight-stack">
                       <button
@@ -678,72 +755,66 @@ export default function App() {
                         type="button"
                         onClick={() => handleSelectWeight('easy')}
                       >
-                        <span className="w-badge">🟢 MUDAH</span>
-                        <span className="w-steps">
-                          Benar <b>+Rp2.000</b> • Salah <b>−Rp2.000</b>
-                        </span>
+                        <span className="w-badge">Mudah</span>
+                        <span className="w-steps">Benar +Rp2.000 / Salah -Rp2.000</span>
                       </button>
                       <button
                         className="weight-choice-btn weight-btn-medium"
                         type="button"
                         onClick={() => handleSelectWeight('medium')}
                       >
-                        <span className="w-badge">🟡 SEDANG</span>
-                        <span className="w-steps">
-                          Benar <b>+Rp4.000</b> • Salah <b>−Rp4.000</b>
-                        </span>
+                        <span className="w-badge">Sedang</span>
+                        <span className="w-steps">Benar +Rp4.000 / Salah -Rp4.000</span>
                       </button>
                       <button
                         className="weight-choice-btn weight-btn-hard"
                         type="button"
                         onClick={() => handleSelectWeight('hard')}
                       >
-                        <span className="w-badge">🔴 SULIT</span>
-                        <span className="w-steps">
-                          Benar <b>+Rp6.000</b> • Salah <b>−Rp6.000</b>
-                        </span>
+                        <span className="w-badge">Sulit</span>
+                        <span className="w-steps">Benar +Rp6.000 / Salah -Rp6.000</span>
                       </button>
                     </div>
                     <button
-                      className="btn btn-ghost btn-sm btn-block"
+                      className="btn btn-secondary btn-sm btn-block"
                       type="button"
                       onClick={() => {
                         SoundFX.click();
                         setGame((prev) => (prev ? { ...prev, phase: 'CHOOSE_CATEGORY' } : prev));
                       }}
                     >
-                      ← Ganti Kategori
+                      Ganti Kategori
                     </button>
                   </div>
                 )}
 
                 {game.phase === 'ANIMATING' && activePlayer && (
                   <div className="phase-block phase-animating">
-                    <span className="phase-tag">PERGERAKAN BIDAK</span>
-                    <div className="active-player-banner" style={{ '--p-color': activePlayer.color }}>
-                      <span className="banner-avatar">{activePlayer.avatar}</span>
+                    <h2 className="panel-heading">Bidak Bergerak</h2>
+                    <div className="active-player-banner">
+                      <span className="token-disc-md" style={{ backgroundColor: activePlayer.color }}>
+                        {getInitials(activePlayer.name)}
+                      </span>
                       <div>
-                        <small>Sedang melangkah...</small>
+                        <small>Sedang melangkah di papan</small>
                         <strong>{activePlayer.name}</strong>
                       </div>
                     </div>
-                    <p className="phase-desc">Perhatikan papan! Hati-hati ular &amp; cari tangga! 🪜🐍</p>
                   </div>
                 )}
 
                 {game.phase === 'WINNER' && (
                   <div className="phase-block phase-win">
-                    <span className="phase-tag">🏆 PERMAINAN SELESAI</span>
-                    <h3>
-                      {(game.players.find((p) => p.id === game.winnerId) || game.players[0]).avatar}{' '}
-                      {(game.players.find((p) => p.id === game.winnerId) || game.players[0]).name} Menang!
-                    </h3>
+                    <h2 className="panel-heading">Permainan Selesai</h2>
+                    <p className="phase-desc">
+                      {(game.players.find((p) => p.id === game.winnerId) || game.players[0]).name} memenangkan ronde ini.
+                    </p>
                     <button
                       className="btn btn-primary btn-block"
                       type="button"
                       onClick={() => setShowWinner(true)}
                     >
-                      👑 Lihat Podium Juara
+                      Lihat Podium Juara
                     </button>
                   </div>
                 )}
@@ -755,25 +826,36 @@ export default function App() {
                 activePlayerIndex={game.activePlayerIndex}
               />
 
-              <section className="card log-panel">
-                <h3>📜 Catatan Seru</h3>
-                <ul className="event-log">
-                  {game.logs.slice(0, 8).map((entry, idx) => (
-                    <li key={idx}>{entry}</li>
-                  ))}
-                </ul>
+              <section className="panel log-panel" aria-labelledby="heading-log">
+                <h2 id="heading-log" className="panel-heading">
+                  Riwayat Giliran
+                </h2>
+                {game.logs.length === 0 ? (
+                  <p className="log-empty">
+                    Belum ada giliran. Klik SPIN THE WHEEL! di atas untuk memulai ronde pertama.
+                  </p>
+                ) : (
+                  <ul className="event-log">
+                    {game.logs.slice(0, 8).map((entry, idx) => (
+                      <li key={idx}>{entry}</li>
+                    ))}
+                  </ul>
+                )}
               </section>
             </aside>
           </main>
         </div>
       )}
 
-      {/* Modals */}
       <SpinWheelModal
         isOpen={showWheel && Boolean(game)}
         players={game?.players || []}
         pickTargetIndex={pickNextPlayerIndex}
         onFinishSpin={handleFinishWheelSpin}
+        onClose={() => {
+          SoundFX.click();
+          setShowWheel(false);
+        }}
       />
 
       <QuestionModal
@@ -788,9 +870,13 @@ export default function App() {
       <WinnerModal
         isOpen={showWinner && Boolean(game)}
         players={game?.players || []}
-        boardSize={game?.boardSize || 64}
+        boardSize={game?.boardSize || 100}
         onPlayAgainSame={handleRestartSamePlayers}
         onBackToSetup={() => handleBackToLobby(true)}
+        onClose={() => {
+          SoundFX.click();
+          setShowWinner(false);
+        }}
       />
 
       <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
