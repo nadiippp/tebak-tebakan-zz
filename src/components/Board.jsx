@@ -9,10 +9,9 @@ const TILE_PALETTE = ['#FBF4E4', '#E4EFE6', '#F3E6CE'];
 
 function tileCenterSVG(tileNum, cols, rows) {
   const { rowFromTop, col } = getTileCoords(tileNum, cols, rows);
-  // Offset slightly below/right of tile center so top-left Rp price labels stay readable
   return {
-    x: col * CELL + CELL * 0.56,
-    y: rowFromTop * CELL + CELL * 0.62,
+    x: col * CELL + CELL / 2,
+    y: rowFromTop * CELL + CELL / 2,
   };
 }
 
@@ -49,14 +48,14 @@ function LadderSvg({ ladder, cols, rows, isActive }) {
   const px = -uy;
   const py = ux;
 
-  const trim = 20;
+  const trim = 14;
   const sx = start.x + ux * trim;
   const sy = start.y + uy * trim;
   const ex = end.x - ux * trim;
   const ey = end.y - uy * trim;
 
-  const halfWidth = 10;
-  const usableLen = Math.max(28, dist - trim * 2);
+  const halfWidth = 13;
+  const usableLen = Math.max(30, dist - trim * 2);
   const rungCount = Math.max(3, Math.floor(usableLen / 30));
 
   const rungs = [];
@@ -79,8 +78,8 @@ function LadderSvg({ ladder, cols, rows, isActive }) {
     >
       {rungs.map((r, i) => (
         <React.Fragment key={i}>
-          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#5C3118" strokeWidth={5.6} strokeLinecap="round" />
-          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#D99B43" strokeWidth={2.8} strokeLinecap="round" />
+          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#5C3118" strokeWidth={7.5} strokeLinecap="round" />
+          <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#D99B43" strokeWidth={3.8} strokeLinecap="round" />
         </React.Fragment>
       ))}
       {[-1, 1].map((side) => {
@@ -90,9 +89,9 @@ function LadderSvg({ ladder, cols, rows, isActive }) {
         const y2 = ey + py * halfWidth * side;
         return (
           <React.Fragment key={side}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#5C3118" strokeWidth={7.4} strokeLinecap="round" />
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#C8822A" strokeWidth={4} strokeLinecap="round" />
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#F3D08E" strokeWidth={1.3} strokeLinecap="round" opacity={0.7} />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#5C3118" strokeWidth={9.5} strokeLinecap="round" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#C8822A" strokeWidth={5.2} strokeLinecap="round" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#F3D08E" strokeWidth={1.6} strokeLinecap="round" opacity={0.7} />
           </React.Fragment>
         );
       })}
@@ -112,79 +111,48 @@ function SnakeSvg({ snake, idx, cols, rows, isActive }) {
   const px = -uy;
   const py = ux;
 
-  // Multi-coil sinuous path: short snakes get 1 playful S-bend, long boss snakes get 2-3 lively coils
   const bendDir = idx % 2 === 0 ? 1 : -1;
-  const segments = dist >= 420 ? 3 : dist >= 270 ? 2 : 1;
-  const amp = dist >= 420 ? 36 : dist >= 270 ? 34 : Math.min(34, Math.max(22, dist * 0.18));
+  const amp = Math.min(72, Math.max(36, dist * 0.24));
 
-  let pathD = `M ${head.x} ${head.y}`;
-  let firstCtrlX = head.x;
-  let firstCtrlY = head.y;
+  const c1x = head.x + dx * 0.28 + px * amp * bendDir;
+  const c1y = head.y + dy * 0.28 + py * amp * bendDir;
+  const c2x = head.x + dx * 0.72 - px * amp * bendDir;
+  const c2y = head.y + dy * 0.72 - py * amp * bendDir;
 
-  for (let s = 0; s < segments; s++) {
-    const t0 = s / segments;
-    const t1 = (s + 1) / segments;
-    const dir = s % 2 === 0 ? bendDir : -bendDir;
-
-    const p0x = head.x + dx * t0;
-    const p0y = head.y + dy * t0;
-    const p1x = head.x + dx * t1;
-    const p1y = head.y + dy * t1;
-    const sdx = p1x - p0x;
-    const sdy = p1y - p0y;
-
-    const c1x = p0x + sdx * 0.32 + px * amp * dir;
-    const c1y = p0y + sdy * 0.32 + py * amp * dir;
-    const c2x = p0x + sdx * 0.68 - px * amp * dir * (segments === 1 ? 1 : 0.45);
-    const c2y = p0y + sdy * 0.68 - py * amp * dir * (segments === 1 ? 1 : 0.45);
-
-    if (s === 0) {
-      firstCtrlX = c1x;
-      firstCtrlY = c1y;
-    }
-
-    pathD += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p1x} ${p1y}`;
-  }
-
-  const angleDeg = (Math.atan2(head.y - firstCtrlY, head.x - firstCtrlX) * 180) / Math.PI;
-  const tailAngleDeg = (Math.atan2(tail.y - head.y, tail.x - head.x) * 180) / Math.PI;
+  const pathD = `M ${head.x} ${head.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${tail.x} ${tail.y}`;
+  const angleDeg = (Math.atan2(head.y - c1y, head.x - c1x) * 180) / Math.PI;
 
   return (
     <g
       className={`svg-snake${isActive ? ' svg-feature-active' : ''}`}
       filter="url(#board-drop-shadow)"
     >
-      <path d={pathD} fill="none" stroke="#231A12" strokeWidth={15.5} strokeLinecap="round" />
-      <path d={pathD} fill="none" stroke={snake.color} strokeWidth={11.5} strokeLinecap="round" />
+      <path d={pathD} fill="none" stroke="#231A12" strokeWidth={19} strokeLinecap="round" />
+      <path d={pathD} fill="none" stroke={snake.color} strokeWidth={14} strokeLinecap="round" />
       <path
         d={pathD}
         fill="none"
         stroke={snake.stripe}
-        strokeWidth={6.5}
+        strokeWidth={8.5}
         strokeLinecap="round"
-        strokeDasharray="4 13"
-        opacity={0.94}
+        strokeDasharray="4 16"
+        opacity={0.9}
       />
-      {/* Tapered tail tip */}
-      <g transform={`translate(${tail.x}, ${tail.y}) rotate(${tailAngleDeg})`}>
-        <polygon points="0,-4.5 13,0 0,4.5" fill={snake.color} stroke="#231A12" strokeWidth={1.8} />
-      </g>
+      <circle cx={tail.x} cy={tail.y} r={5.2} fill={snake.color} stroke="#231A12" strokeWidth={2.4} />
 
-      {/* Expressive snake head */}
       <g transform={`translate(${head.x}, ${head.y}) rotate(${angleDeg})`}>
         <path
-          d="M 12 0 L 22 0 M 22 0 L 27 -3.8 M 22 0 L 27 3.8"
+          d="M 14 0 L 25 0 M 25 0 L 30 -4.2 M 25 0 L 30 4.2"
           fill="none"
           stroke="#B83B1F"
-          strokeWidth={2.2}
+          strokeWidth={2.5}
           strokeLinecap="round"
         />
-        <ellipse cx={2} cy={0} rx={13} ry={10.2} fill={snake.color} stroke="#231A12" strokeWidth={2.5} />
-        {[-4.4, 4.4].map((ey) => (
+        <ellipse cx={2} cy={0} rx={15} ry={12} fill={snake.color} stroke="#231A12" strokeWidth={2.8} />
+        {[-5.2, 5.2].map((ey) => (
           <React.Fragment key={ey}>
-            <circle cx={4} cy={ey} r={3.6} fill="#FFFFFF" stroke="#231A12" strokeWidth={1.3} />
-            <circle cx={5.3} cy={ey} r={1.8} fill="#231A12" />
-            <circle cx={4.7} cy={ey - 0.8} r={0.7} fill="#FFFFFF" />
+            <circle cx={4} cy={ey} r={4.2} fill="#FFFFFF" stroke="#231A12" strokeWidth={1.5} />
+            <circle cx={5.4} cy={ey} r={2} fill="#231A12" />
           </React.Fragment>
         ))}
       </g>
