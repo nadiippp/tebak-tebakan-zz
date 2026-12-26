@@ -112,49 +112,79 @@ function SnakeSvg({ snake, idx, cols, rows, isActive }) {
   const px = -uy;
   const py = ux;
 
-  // Compact S-curve that stays neatly inside its corridor without crossing neighbors
+  // Multi-coil sinuous path: short snakes get 1 playful S-bend, long boss snakes get 2-3 lively coils
   const bendDir = idx % 2 === 0 ? 1 : -1;
-  const amp = Math.min(28, Math.max(16, dist * 0.13));
+  const segments = dist >= 420 ? 3 : dist >= 270 ? 2 : 1;
+  const amp = dist >= 420 ? 36 : dist >= 270 ? 34 : Math.min(34, Math.max(22, dist * 0.18));
 
-  const c1x = head.x + dx * 0.3 + px * amp * bendDir;
-  const c1y = head.y + dy * 0.3 + py * amp * bendDir;
-  const c2x = head.x + dx * 0.7 - px * amp * bendDir;
-  const c2y = head.y + dy * 0.7 - py * amp * bendDir;
+  let pathD = `M ${head.x} ${head.y}`;
+  let firstCtrlX = head.x;
+  let firstCtrlY = head.y;
 
-  const pathD = `M ${head.x} ${head.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${tail.x} ${tail.y}`;
-  const angleDeg = (Math.atan2(head.y - c1y, head.x - c1x) * 180) / Math.PI;
+  for (let s = 0; s < segments; s++) {
+    const t0 = s / segments;
+    const t1 = (s + 1) / segments;
+    const dir = s % 2 === 0 ? bendDir : -bendDir;
+
+    const p0x = head.x + dx * t0;
+    const p0y = head.y + dy * t0;
+    const p1x = head.x + dx * t1;
+    const p1y = head.y + dy * t1;
+    const sdx = p1x - p0x;
+    const sdy = p1y - p0y;
+
+    const c1x = p0x + sdx * 0.32 + px * amp * dir;
+    const c1y = p0y + sdy * 0.32 + py * amp * dir;
+    const c2x = p0x + sdx * 0.68 - px * amp * dir * (segments === 1 ? 1 : 0.45);
+    const c2y = p0y + sdy * 0.68 - py * amp * dir * (segments === 1 ? 1 : 0.45);
+
+    if (s === 0) {
+      firstCtrlX = c1x;
+      firstCtrlY = c1y;
+    }
+
+    pathD += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p1x} ${p1y}`;
+  }
+
+  const angleDeg = (Math.atan2(head.y - firstCtrlY, head.x - firstCtrlX) * 180) / Math.PI;
+  const tailAngleDeg = (Math.atan2(tail.y - head.y, tail.x - head.x) * 180) / Math.PI;
 
   return (
     <g
       className={`svg-snake${isActive ? ' svg-feature-active' : ''}`}
       filter="url(#board-drop-shadow)"
     >
-      <path d={pathD} fill="none" stroke="#231A12" strokeWidth={14.5} strokeLinecap="round" />
-      <path d={pathD} fill="none" stroke={snake.color} strokeWidth={10.5} strokeLinecap="round" />
+      <path d={pathD} fill="none" stroke="#231A12" strokeWidth={15.5} strokeLinecap="round" />
+      <path d={pathD} fill="none" stroke={snake.color} strokeWidth={11.5} strokeLinecap="round" />
       <path
         d={pathD}
         fill="none"
         stroke={snake.stripe}
-        strokeWidth={6}
+        strokeWidth={6.5}
         strokeLinecap="round"
-        strokeDasharray="3.5 14"
-        opacity={0.92}
+        strokeDasharray="4 13"
+        opacity={0.94}
       />
-      <circle cx={tail.x} cy={tail.y} r={4.2} fill={snake.color} stroke="#231A12" strokeWidth={2} />
+      {/* Tapered tail tip */}
+      <g transform={`translate(${tail.x}, ${tail.y}) rotate(${tailAngleDeg})`}>
+        <polygon points="0,-4.5 13,0 0,4.5" fill={snake.color} stroke="#231A12" strokeWidth={1.8} />
+      </g>
 
+      {/* Expressive snake head */}
       <g transform={`translate(${head.x}, ${head.y}) rotate(${angleDeg})`}>
         <path
-          d="M 11 0 L 20 0 M 20 0 L 24 -3.2 M 20 0 L 24 3.2"
+          d="M 12 0 L 22 0 M 22 0 L 27 -3.8 M 22 0 L 27 3.8"
           fill="none"
           stroke="#B83B1F"
-          strokeWidth={2}
+          strokeWidth={2.2}
           strokeLinecap="round"
         />
-        <ellipse cx={2} cy={0} rx={12} ry={9.5} fill={snake.color} stroke="#231A12" strokeWidth={2.4} />
-        {[-4.2, 4.2].map((ey) => (
+        <ellipse cx={2} cy={0} rx={13} ry={10.2} fill={snake.color} stroke="#231A12" strokeWidth={2.5} />
+        {[-4.4, 4.4].map((ey) => (
           <React.Fragment key={ey}>
-            <circle cx={3.5} cy={ey} r={3.4} fill="#FFFFFF" stroke="#231A12" strokeWidth={1.3} />
-            <circle cx={4.7} cy={ey} r={1.6} fill="#231A12" />
+            <circle cx={4} cy={ey} r={3.6} fill="#FFFFFF" stroke="#231A12" strokeWidth={1.3} />
+            <circle cx={5.3} cy={ey} r={1.8} fill="#231A12" />
+            <circle cx={4.7} cy={ey - 0.8} r={0.7} fill="#FFFFFF" />
           </React.Fragment>
         ))}
       </g>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ULARZZ_BOARDS } from './data/boards';
+import { ULARZZ_BOARDS, generateRandomBoard } from './data/boards';
 import { getQuestion, resetUsed } from './data/questions';
 import { SoundFX } from './utils/audio';
 import { Confetti } from './utils/confetti';
@@ -128,6 +128,7 @@ export default function App() {
     try {
       const snapshot = {
         boardSize: nextGame.boardSize,
+        boardConfig: nextGame.boardConfig,
         timerSeconds: nextGame.timerSeconds,
         spinMode: nextGame.spinMode,
         players: nextGame.players,
@@ -200,6 +201,7 @@ export default function App() {
 
     const newGame = {
       boardSize: setupDraft.boardSize,
+      boardConfig: generateRandomBoard(setupDraft.boardSize),
       timerSeconds: setupDraft.timerSeconds,
       spinMode: setupDraft.spinMode,
       players,
@@ -265,6 +267,7 @@ export default function App() {
 
     const nextGame = {
       ...game,
+      boardConfig: generateRandomBoard(game.boardSize),
       players: resetPlayers,
       turnNumber: 1,
       phase: 'SPIN',
@@ -388,7 +391,7 @@ export default function App() {
     const activeIdx = game.activePlayerIndex;
     const player = game.players[activeIdx];
     const q = game.currentQuestion;
-    const board = ULARZZ_BOARDS[game.boardSize];
+    const board = game.boardConfig || ULARZZ_BOARDS[game.boardSize];
     const steps = q.weight.steps;
     const isForward =
       typeof answeredCorrectOverride === 'boolean'
@@ -550,9 +553,22 @@ export default function App() {
     });
   };
 
+  const handleShuffleBoard = () => {
+    if (!game || game.turnNumber !== 1 || game.phase !== 'SPIN') return;
+    SoundFX.click();
+    const freshBoard = generateRandomBoard(game.boardSize);
+    setGame((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, boardConfig: freshBoard };
+      persistGame(next);
+      return next;
+    });
+    showBoardToast('Posisi ular dan tangga diacak ulang.', 'info');
+  };
+
   // ==================== RENDER ====================
 
-  const boardConfig = game ? ULARZZ_BOARDS[game.boardSize] : null;
+  const boardConfig = game ? game.boardConfig || ULARZZ_BOARDS[game.boardSize] : null;
   const activePlayer =
     game && game.activePlayerIndex !== null ? game.players[game.activePlayerIndex] : null;
 
@@ -694,6 +710,16 @@ export default function App() {
                       <IconShuffle />
                       <span>Acak Cepat Tanpa Roda</span>
                     </button>
+                    {game.turnNumber === 1 && (
+                      <button
+                        className="btn btn-secondary btn-sm btn-block"
+                        type="button"
+                        onClick={handleShuffleBoard}
+                      >
+                        <IconBoardMark width={16} height={16} />
+                        <span>Acak Ular &amp; Tangga</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
