@@ -372,73 +372,12 @@ export default function PlayerClientView({
               ) : isMyTurn ? (
                 <div className="phase-block">
                   <span className="status-chip turn-highlight-chip">Giliran Kamu</span>
-
-                  {hostState.phase === 'CHOOSE_CATEGORY' && (
+                  {hostState.phase === 'QUESTION' && (
                     <div className="player-phase-body">
-                      <h1 className="panel-heading">Pilih Kategori Soal</h1>
-                      <div className="choice-stack">
-                        <button
-                          type="button"
-                          className="choice-btn choice-general"
-                          onClick={() => sendPlayerAction('SELECT_CATEGORY', 'general')}
-                        >
-                          <strong>Pertanyaan Umum</strong>
-                          <small>Pengetahuan ringan untuk semua umur</small>
-                        </button>
-                        <button
-                          type="button"
-                          className="choice-btn choice-math"
-                          onClick={() => sendPlayerAction('SELECT_CATEGORY', 'math')}
-                        >
-                          <strong>Matematika</strong>
-                          <small>Penjumlahan dan pengurangan di bawah 100</small>
-                        </button>
-                      </div>
+                      <h1 className="panel-heading">Jawab Pertanyaan</h1>
+                      <p className="phase-desc">Pilih jawaban yang tepat pada jendela pertanyaan.</p>
                     </div>
                   )}
-
-                  {hostState.phase === 'CHOOSE_WEIGHT' && (
-                    <div className="player-phase-body">
-                      <h1 className="panel-heading">Pilih Bobot Nilai</h1>
-                      <p className="phase-desc">
-                        Kategori: {hostState.selectedCategory === 'math' ? 'Matematika (< 100)' : 'Pertanyaan Umum'}
-                      </p>
-                      <div className="weight-stack">
-                        <button
-                          type="button"
-                          className="weight-choice-btn weight-btn-easy"
-                          onClick={() => sendPlayerAction('SELECT_WEIGHT', 'easy')}
-                        >
-                          <span className="w-badge">Mudah</span>
-                          <span className="w-steps">Benar +Rp2.000 / Salah -Rp2.000</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="weight-choice-btn weight-btn-medium"
-                          onClick={() => sendPlayerAction('SELECT_WEIGHT', 'medium')}
-                        >
-                          <span className="w-badge">Sedang</span>
-                          <span className="w-steps">Benar +Rp4.000 / Salah -Rp4.000</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="weight-choice-btn weight-btn-hard"
-                          onClick={() => sendPlayerAction('SELECT_WEIGHT', 'hard')}
-                        >
-                          <span className="w-badge">Sulit</span>
-                          <span className="w-steps">Benar +Rp6.000 / Salah -Rp6.000</span>
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm btn-block"
-                        onClick={() => sendPlayerAction('BACK_CATEGORY', null)}
-                      >
-                        Ganti Kategori
-                      </button>
-                    </div>
-                  )}
-
                   {hostState.phase === 'ANIMATING' && (
                     <div className="player-phase-body">
                       <h1 className="panel-heading">Bidak Kamu Bergerak</h1>
@@ -459,14 +398,8 @@ export default function PlayerClientView({
                   </h1>
                   <p className="phase-desc">
                     {hostState.phase === 'SPIN' && 'Host sedang memutar SPIN THE WHEEL! di layar utama.'}
-                    {hostState.phase === 'CHOOSE_CATEGORY' &&
-                      `${activePlayer?.name} sedang memilih kategori soal (Umum atau Matematika).`}
-                    {hostState.phase === 'CHOOSE_WEIGHT' &&
-                      `${activePlayer?.name} memilih ${
-                        hostState.selectedCategory === 'math' ? 'Matematika' : 'Pertanyaan Umum'
-                      } dan sedang menentukan bobot nilai.`}
                     {hostState.phase === 'QUESTION' &&
-                      `${activePlayer?.name} sedang menjawab pertanyaan.`}
+                      `${activePlayer?.name} sedang menjawab pertanyaan acak.`}
                     {hostState.phase === 'ANIMATING' &&
                       (hostState.toast?.message || `Bidak ${activePlayer?.name} sedang bergerak di papan.`)}
                   </p>
@@ -507,93 +440,6 @@ export default function PlayerClientView({
         readOnly
         wheelSync={hostState.wheelSync || null}
       />
-
-      {/* ACTIVE PLAYER TURN PICKER MODAL (Category & Weight right on phone without scrolling!) */}
-      {myPlayer &&
-        hostState.screen === 'game' &&
-        isMyTurn &&
-        (hostState.phase === 'CHOOSE_CATEGORY' || hostState.phase === 'CHOOSE_WEIGHT') && (
-          <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="player-turn-modal-title">
-            <div className="modal-card">
-              <span className="status-chip turn-highlight-chip">Giliran Kamu</span>
-              {actionError && (
-                <div className="form-error" role="alert">
-                  {actionError}
-                </div>
-              )}
-
-              {hostState.phase === 'CHOOSE_CATEGORY' && (
-                <div className="player-phase-body">
-                  <h2 id="player-turn-modal-title" className="player-client-title">
-                    Pilih Kategori Soal
-                  </h2>
-                  <div className="choice-stack">
-                    <button
-                      type="button"
-                      className="choice-btn choice-general"
-                      onClick={() => sendPlayerAction('SELECT_CATEGORY', 'general')}
-                    >
-                      <strong>Pertanyaan Umum</strong>
-                      <small>Pengetahuan ringan untuk semua umur</small>
-                    </button>
-                    <button
-                      type="button"
-                      className="choice-btn choice-math"
-                      onClick={() => sendPlayerAction('SELECT_CATEGORY', 'math')}
-                    >
-                      <strong>Matematika</strong>
-                      <small>Penjumlahan dan pengurangan di bawah 100</small>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {hostState.phase === 'CHOOSE_WEIGHT' && (
-                <div className="player-phase-body">
-                  <h2 id="player-turn-modal-title" className="player-client-title">
-                    Pilih Bobot Nilai
-                  </h2>
-                  <p className="panel-hint">
-                    Kategori: {hostState.selectedCategory === 'math' ? 'Matematika (< 100)' : 'Pertanyaan Umum'}
-                  </p>
-                  <div className="weight-stack">
-                    <button
-                      type="button"
-                      className="weight-choice-btn weight-btn-easy"
-                      onClick={() => sendPlayerAction('SELECT_WEIGHT', 'easy')}
-                    >
-                      <span className="w-badge">Mudah</span>
-                      <span className="w-steps">Benar +Rp2.000 / Salah -Rp2.000</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="weight-choice-btn weight-btn-medium"
-                      onClick={() => sendPlayerAction('SELECT_WEIGHT', 'medium')}
-                    >
-                      <span className="w-badge">Sedang</span>
-                      <span className="w-steps">Benar +Rp4.000 / Salah -Rp4.000</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="weight-choice-btn weight-btn-hard"
-                      onClick={() => sendPlayerAction('SELECT_WEIGHT', 'hard')}
-                    >
-                      <span className="w-badge">Sulit</span>
-                      <span className="w-steps">Benar +Rp6.000 / Salah -Rp6.000</span>
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm btn-block"
-                    onClick={() => sendPlayerAction('BACK_CATEGORY', null)}
-                  >
-                    Ganti Kategori
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
       {/* SHARED LIVE QUESTION MODAL (Visible to EVERY participant; interactive ONLY for active player!) */}
       {myPlayer && hostState.screen === 'game' && hostState.phase === 'QUESTION' && q && activePlayer && (

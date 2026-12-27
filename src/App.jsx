@@ -374,15 +374,43 @@ export default function App() {
     return Math.floor(Math.random() * game.players.length);
   }, [game]);
 
+  const launchRandomQuestion = useCallback(
+    (chosenIdx) => {
+      const randomCat = Math.random() < 0.5 ? 'general' : 'math';
+      const weightKeys = ['easy', 'medium', 'hard'];
+      const randomWeight = weightKeys[Math.floor(Math.random() * weightKeys.length)];
+      const q = getQuestion(randomCat, randomWeight);
+
+      setGame((prev) => {
+        if (!prev) return prev;
+        const players = prev.players.map((p, idx) =>
+          idx === chosenIdx && randomWeight === 'hard'
+            ? { ...p, stats: { ...p.stats, hardPicked: p.stats.hardPicked + 1 } }
+            : p
+        );
+        const next = {
+          ...prev,
+          players,
+          activePlayerIndex: chosenIdx,
+          selectedCategory: randomCat,
+          selectedWeight: randomWeight,
+          currentQuestion: q,
+          lastAnswerCorrect: null,
+          lastSelectedIdx: null,
+          timerEndsAt: prev.timerSeconds > 0 ? Date.now() + prev.timerSeconds * 1000 : null,
+          phase: 'QUESTION',
+        };
+        persistGame(next);
+        return next;
+      });
+    },
+    [persistGame]
+  );
+
   const handleFinishWheelSpin = (winnerIdx) => {
     setShowWheel(false);
     setWheelSync(null);
-    setGame((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, activePlayerIndex: winnerIdx, phase: 'CHOOSE_CATEGORY' };
-      persistGame(next);
-      return next;
-    });
+    launchRandomQuestion(winnerIdx);
   };
 
   const handleQuickPick = () => {
@@ -390,43 +418,10 @@ export default function App() {
     const chosenIdx = pickNextPlayerIndex();
     const chosen = game.players[chosenIdx];
     showBoardToast(`Giliran ${chosen.name}`, 'info');
-    setGame((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, activePlayerIndex: chosenIdx, phase: 'CHOOSE_CATEGORY' };
-      persistGame(next);
-      return next;
-    });
+    launchRandomQuestion(chosenIdx);
   };
 
-  // ==================== CATEGORY, WEIGHT & QUESTION ====================
-
-  const handleSelectCategory = (category) => {
-    SoundFX.click();
-    setGame((prev) => (prev ? { ...prev, selectedCategory: category, phase: 'CHOOSE_WEIGHT' } : prev));
-  };
-
-  const handleSelectWeight = useCallback((weightKey) => {
-    SoundFX.click();
-    setGame((prev) => {
-      if (!prev) return prev;
-      const q = getQuestion(prev.selectedCategory, weightKey);
-      const players = prev.players.map((p, idx) =>
-        idx === prev.activePlayerIndex && weightKey === 'hard'
-          ? { ...p, stats: { ...p.stats, hardPicked: p.stats.hardPicked + 1 } }
-          : p
-      );
-      return {
-        ...prev,
-        players,
-        selectedWeight: weightKey,
-        currentQuestion: q,
-        lastAnswerCorrect: null,
-        lastSelectedIdx: null,
-        timerEndsAt: prev.timerSeconds > 0 ? Date.now() + prev.timerSeconds * 1000 : null,
-        phase: 'QUESTION',
-      };
-    });
-  }, []);
+  // ==================== QUESTION ANSWER RESOLUTION ====================
 
   const handleAnswerResolved = useCallback((isCorrect, selectedIdx = null) => {
     setGame((prev) => {
@@ -486,15 +481,7 @@ export default function App() {
       const active = cur.activePlayerIndex !== null ? cur.players[cur.activePlayerIndex] : null;
       if (!active || active.id !== act.playerId) return;
 
-      if (act.action === 'SELECT_CATEGORY' && cur.phase === 'CHOOSE_CATEGORY') {
-        SoundFX.click();
-        setGame((prev) => (prev ? { ...prev, selectedCategory: act.payload, phase: 'CHOOSE_WEIGHT' } : prev));
-      } else if (act.action === 'BACK_CATEGORY' && cur.phase === 'CHOOSE_WEIGHT') {
-        SoundFX.click();
-        setGame((prev) => (prev ? { ...prev, phase: 'CHOOSE_CATEGORY' } : prev));
-      } else if (act.action === 'SELECT_WEIGHT' && cur.phase === 'CHOOSE_WEIGHT') {
-        handleSelectWeight(act.payload);
-      } else if (act.action === 'ANSWER' && cur.phase === 'QUESTION') {
+      if (act.action === 'ANSWER' && cur.phase === 'QUESTION') {
         setRemoteAnswerCommand({ id: act.id, idx: act.payload });
       }
     });
@@ -504,7 +491,7 @@ export default function App() {
       socketRef.current = null;
       setConnectionState('closed');
     };
-  }, [liveInfo, handleSelectWeight]);
+  }, [liveInfo]);
 
   // Register as host whenever clientRole switches to host
   useEffect(() => {
@@ -915,94 +902,19 @@ export default function App() {
                   </div>
                 )}
 
-                {game.phase === 'CHOOSE_CATEGORY' && activePlayer && (
+                {game.phase === 'QUESTION' && activePlayer && (
                   <div className="phase-block">
-                    <h2 className="panel-heading">Pilih Kategori Soal</h2>
+                    <h2 className="panel-heading">Pertanyaan Berlangsung</h2>
                     <div className="active-player-banner">
                       <span className="token-disc-md" style={{ backgroundColor: activePlayer.color }}>
                         {getInitials(activePlayer.name)}
                       </span>
                       <div>
-                        <small>Giliran Sekarang</small>
+                        <small>Sedang menjawab soal acak</small>
                         <strong>{activePlayer.name}</strong>
                       </div>
                       <span className="banner-pos">{tileToRupiah(activePlayer.position)}</span>
                     </div>
-                    <div className="choice-stack">
-                      <button
-                        className="choice-btn choice-general"
-                        type="button"
-                        onClick={() => handleSelectCategory('general')}
-                      >
-                        <strong>Pertanyaan Umum</strong>
-                        <small>Pengetahuan ringan untuk semua umur</small>
-                      </button>
-                      <button
-                        className="choice-btn choice-math"
-                        type="button"
-                        onClick={() => handleSelectCategory('math')}
-                      >
-                        <strong>Matematika</strong>
-                        <small>Penjumlahan dan pengurangan di bawah 100</small>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {game.phase === 'CHOOSE_WEIGHT' && activePlayer && (
-                  <div className="phase-block">
-                    <h2 className="panel-heading">Pilih Bobot Nilai</h2>
-                    <div className="active-player-banner">
-                      <span className="token-disc-md" style={{ backgroundColor: activePlayer.color }}>
-                        {getInitials(activePlayer.name)}
-                      </span>
-                      <div>
-                        <small>
-                          {game.selectedCategory === 'math' ? 'Matematika (< 100)' : 'Pertanyaan Umum'}
-                        </small>
-                        <strong>{activePlayer.name}</strong>
-                      </div>
-                      <span className="banner-pos">{tileToRupiah(activePlayer.position)}</span>
-                    </div>
-                    <p className="phase-desc">
-                      Jawaban benar menambah nilai, jawaban salah mengurangi nilai sesuai bobot.
-                    </p>
-                    <div className="weight-stack">
-                      <button
-                        className="weight-choice-btn weight-btn-easy"
-                        type="button"
-                        onClick={() => handleSelectWeight('easy')}
-                      >
-                        <span className="w-badge">Mudah</span>
-                        <span className="w-steps">Benar +Rp2.000 / Salah -Rp2.000</span>
-                      </button>
-                      <button
-                        className="weight-choice-btn weight-btn-medium"
-                        type="button"
-                        onClick={() => handleSelectWeight('medium')}
-                      >
-                        <span className="w-badge">Sedang</span>
-                        <span className="w-steps">Benar +Rp4.000 / Salah -Rp4.000</span>
-                      </button>
-                      <button
-                        className="weight-choice-btn weight-btn-hard"
-                        type="button"
-                        onClick={() => handleSelectWeight('hard')}
-                      >
-                        <span className="w-badge">Sulit</span>
-                        <span className="w-steps">Benar +Rp6.000 / Salah -Rp6.000</span>
-                      </button>
-                    </div>
-                    <button
-                      className="btn btn-secondary btn-sm btn-block"
-                      type="button"
-                      onClick={() => {
-                        SoundFX.click();
-                        setGame((prev) => (prev ? { ...prev, phase: 'CHOOSE_CATEGORY' } : prev));
-                      }}
-                    >
-                      Ganti Kategori
-                    </button>
                   </div>
                 )}
 

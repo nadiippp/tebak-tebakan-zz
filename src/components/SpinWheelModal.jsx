@@ -487,7 +487,7 @@ export default function SpinWheelModal({
                     : 'Putaran dijeda. Klik Lanjutkan untuk meneruskan.'
                   : 'Roda sedang berputar menentukan pemain.'
                 : winner
-                ? `Giliran ${winner.name} untuk memilih pertanyaan.`
+                ? `Giliran ${winner.name} untuk menjawab soal acak.`
                 : readOnly
                 ? 'Menunggu Host memutar roda giliran.'
                 : 'Klik tombol Putar untuk memilih pemain secara acak.'}
@@ -560,7 +560,7 @@ export default function SpinWheelModal({
                   onFinishSpin(winnerIdx);
                 }}
               >
-                Pilih Pertanyaan
+                Buka Pertanyaan
               </button>
             )}
           </div>

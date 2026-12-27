@@ -49,12 +49,7 @@ export default function RulesModal({ isOpen, onClose }) {
             <strong>Putar Roda Giliran</strong>: Gunakan SPIN THE WHEEL untuk menentukan pemain yang mendapat giliran.
           </li>
           <li>
-            <strong>Pilih Kategori</strong>: Pemain memilih <em>Pertanyaan Umum</em> (semua umur) atau{' '}
-            <em>Matematika</em> (penjumlahan dan pengurangan di bawah 100).
-          </li>
-          <li>
-            <strong>Pilih Bobot Risiko</strong>: Setiap kotak bernilai <strong>Rp1.000</strong> (hingga{' '}
-            <strong>Rp100.000</strong> di kotak 100):
+            <strong>Pertanyaan Acak Langsung Muncul</strong>: Pemain terpilih langsung mendapat pertanyaan acak (<em>Pertanyaan Umum</em> semua umur atau <em>Matematika</em> penjumlahan dan pengurangan di bawah 100) dengan bobot nilai acak. Setiap kotak bernilai <strong>Rp1.000</strong> (hingga <strong>Rp100.000</strong> di kotak 100):
             <ul>
               <li>
                 <strong>Mudah</strong>: Benar maju <strong>+2 (+Rp2.000)</strong>, Salah mundur{' '}
