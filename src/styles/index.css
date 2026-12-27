@@ -1465,6 +1465,41 @@ select:disabled,
   flex-shrink: 0;
 }
 
+.opt-text {
+  flex: 1;
+}
+
+.opt-picked-tag {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background-color: #FFFDF9;
+  color: #231A12;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.option-answer-btn.opt-spectator:disabled {
+  opacity: 0.92;
+  cursor: default;
+}
+
+.spectator-banner-note {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.player-top-money {
+  color: var(--forest-text);
+}
+
 .option-answer-btn.opt-correct {
   background-color: #1E5C3A !important;
   border-color: var(--ink-primary) !important;

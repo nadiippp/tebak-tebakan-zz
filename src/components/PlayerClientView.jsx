@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { ULARZZ_BOARDS } from '../data/boards';
 import { formatRupiah, tileToAmount, tileToRupiah } from '../utils/format';
 import { TOKEN_COLORS } from './SetupScreen';
+import Board from './Board';
+import Leaderboard from './Leaderboard';
 import { IconBoardMark, IconCheck, IconClose, IconMoon, IconSun, getInitials } from './Icons';
 
 const PLAYER_STORAGE_KEY = 'ularzz_live_player_v2';
@@ -35,7 +38,7 @@ export default function PlayerClientView({
   const [secsLeft, setSecsLeft] = useState(null);
 
   const remotePlayers = roomData?.remotePlayers || [];
-  const hostState = roomData?.hostState || { screen: 'setup', players: [], phase: 'SPIN' };
+  const hostState = roomData?.hostState || { screen: 'setup', boardSize: 100, players: [], phase: 'SPIN' };
 
   // Auto-rejoin over Socket.IO whenever socket connects & a saved player session exists
   useEffect(() => {
@@ -68,7 +71,6 @@ export default function PlayerClientView({
     if (!myPlayer || !roomData || hostState.screen !== 'setup') return;
     const stillInLobby = remotePlayers.some((p) => p.id === myPlayer.id);
     if (!stillInLobby && connectionState === 'open') {
-      // Wait briefly before clearing in case reconnect ack is still in flight
       const timer = setTimeout(() => {
         setMyPlayer((cur) => {
           if (!cur) return null;
@@ -162,6 +164,7 @@ export default function PlayerClientView({
     });
   };
 
+  const boardConfig = ULARZZ_BOARDS[hostState.boardSize] || ULARZZ_BOARDS[100];
   const activePlayer =
     Array.isArray(hostState.players) && hostState.activePlayerIndex !== null
       ? hostState.players[hostState.activePlayerIndex]
@@ -173,24 +176,36 @@ export default function PlayerClientView({
       : null;
 
   const isMyTurn = Boolean(myPlayer && activePlayer && activePlayer.id === myPlayer.id);
-
-  const sortedStandings = (hostState.players || [])
+  const q = hostState.currentQuestion;
+  const resolved = hostState.lastAnswerCorrect !== null;
+  const pickedIdx = hostState.lastSelectedIdx !== null ? hostState.lastSelectedIdx : localAnsweredIdx;
+  const stepRupiah = q ? formatRupiah(tileToAmount(q.weight.steps)) : '';
+  const totalEarnings = (hostState.players || []).reduce((sum, p) => sum + tileToAmount(p.position), 0);
+  const sortedPlayers = (hostState.players || [])
     .slice()
     .sort((a, b) => b.position - a.position || (b.stats?.correct || 0) - (a.stats?.correct || 0));
 
-  const totalEarnings = sortedStandings.reduce((s, p) => s + tileToAmount(p.position), 0);
-
   return (
     <div className="page-shell">
-      <header className="setup-topbar">
-        <div className="brand-lockup">
-          <IconBoardMark />
-          <span className="brand-wordmark">ULARZZ</span>
+      <header className="topbar">
+        <div className="topbar-left">
+          <div className="brand-lockup">
+            <IconBoardMark />
+            <span className="brand-wordmark">ULARZZ</span>
+          </div>
           <span className="status-chip">
             {connectionState === 'open' ? 'Terhubung' : 'Menyambung...'}
           </span>
+          {hostState.screen === 'game' && (
+            <span className="status-chip">Giliran #{hostState.turnNumber}</span>
+          )}
         </div>
         <nav className="setup-nav" aria-label="Kontrol tampilan peserta">
+          {myLivePlayer && hostState.screen === 'game' && (
+            <span className="status-chip player-top-money">
+              {myLivePlayer.name}: {tileToRupiah(myLivePlayer.position)}
+            </span>
+          )}
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -203,8 +218,9 @@ export default function PlayerClientView({
         </nav>
       </header>
 
-      <main className="player-client-main">
-        {!myPlayer && (
+      {/* CASE 1: NOT JOINED YET */}
+      {!myPlayer && (
+        <main className="player-client-main">
           <section className="panel player-join-card">
             <h1 className="player-client-title">Gabung Permainan ULARZZ</h1>
             <p className="panel-hint">
@@ -270,9 +286,12 @@ export default function PlayerClientView({
               </button>
             </form>
           </section>
-        )}
+        </main>
+      )}
 
-        {myPlayer && hostState.screen === 'setup' && (
+      {/* CASE 2: JOINED & WAITING IN LOBBY */}
+      {myPlayer && hostState.screen === 'setup' && (
+        <main className="player-client-main">
           <section className="panel player-join-card">
             <div className="active-player-banner">
               <span
@@ -290,7 +309,7 @@ export default function PlayerClientView({
 
             <h1 className="player-client-title">Menunggu Host Memulai</h1>
             <p className="panel-hint">
-              Nama kamu sudah tampil di layar Host / TV. Permainan akan otomatis terbuka di sini saat Host menekan Mulai.
+              Nama kamu sudah tampil di layar Host. Papan ular tangga akan langsung muncul di sini saat Host menekan Mulai.
             </p>
 
             <div className="remote-lobby-list">
@@ -313,33 +332,26 @@ export default function PlayerClientView({
               Keluar dari Room
             </button>
           </section>
-        )}
+        </main>
+      )}
 
-        {myPlayer && hostState.screen === 'game' && (
-          <div className="player-arena-stack">
-            <section className="panel player-self-bar">
-              <div className="active-player-banner player-self-banner">
-                <span
-                  className="token-disc-md"
-                  style={{
-                    backgroundColor:
-                      myLivePlayer?.color || TOKEN_COLORS[myPlayer.colorIndex % TOKEN_COLORS.length].hex,
-                  }}
-                >
-                  {getInitials(myPlayer.name)}
-                </span>
-                <div>
-                  <small>Bidak Kamu</small>
-                  <strong>{myPlayer.name}</strong>
-                </div>
-                <div className="player-self-money">
-                  <small>Pendapatan</small>
-                  <strong>{tileToRupiah(myLivePlayer?.position || 1)}</strong>
-                </div>
-              </div>
-            </section>
+      {/* CASE 3: LIVE GAME ARENA (IDENTICAL BOARD + SHARED QUESTION VIEW ON EVERY PHONE!) */}
+      {myPlayer && hostState.screen === 'game' && (
+        <main className="arena-layout player-arena-layout">
+          {/* Full Live Snakes & Ladders Board synced in real time */}
+          <Board
+            boardConfig={boardConfig}
+            players={hostState.players || []}
+            activePlayerId={activePlayer?.id || null}
+            pawnMotion={hostState.pawnMotion || null}
+            pulsedTile={hostState.pulsedTile || null}
+            activeFeature={hostState.activeFeature || null}
+            toast={hostState.toast || null}
+          />
 
-            <section className="panel player-turn-card" aria-live="polite">
+          <aside className="sidebar" aria-label="Panel giliran dan pendapatan peserta">
+            {/* Turn Action / Live Status Card */}
+            <section className="panel action-panel" aria-live="polite">
               {actionError && (
                 <div className="form-error" role="alert">
                   {actionError}
@@ -347,21 +359,22 @@ export default function PlayerClientView({
               )}
 
               {hostState.phase === 'WINNER' ? (
-                <div>
-                  <h1 className="player-client-title">Permainan Selesai</h1>
-                  <p className="panel-hint">
-                    Juara ronde ini: <strong>{sortedStandings[0]?.name}</strong> (
-                    {tileToRupiah(sortedStandings[0]?.position || 1)}). Pendapatan kamu:{' '}
-                    <strong>{tileToRupiah(myLivePlayer?.position || 1)}</strong>.
+                <div className="phase-block">
+                  <h1 className="panel-heading">Permainan Selesai</h1>
+                  <p className="phase-desc">
+                    Juara: <strong>{sortedPlayers[0]?.name}</strong> (
+                    {tileToRupiah(sortedPlayers[0]?.position || 1)}). Pendapatan kamu:{' '}
+                    <strong>{tileToRupiah(myLivePlayer?.position || 1)}</strong>. Total hadiah:{' '}
+                    <strong>{formatRupiah(totalEarnings)}</strong>.
                   </p>
                 </div>
               ) : isMyTurn ? (
-                <div>
+                <div className="phase-block">
                   <span className="status-chip turn-highlight-chip">Giliran Kamu</span>
 
                   {hostState.phase === 'CHOOSE_CATEGORY' && (
                     <div className="player-phase-body">
-                      <h1 className="player-client-title">Pilih Kategori Soal</h1>
+                      <h1 className="panel-heading">Pilih Kategori Soal</h1>
                       <div className="choice-stack">
                         <button
                           type="button"
@@ -385,8 +398,8 @@ export default function PlayerClientView({
 
                   {hostState.phase === 'CHOOSE_WEIGHT' && (
                     <div className="player-phase-body">
-                      <h1 className="player-client-title">Pilih Bobot Nilai</h1>
-                      <p className="panel-hint">
+                      <h1 className="panel-heading">Pilih Bobot Nilai</h1>
+                      <p className="phase-desc">
                         Kategori: {hostState.selectedCategory === 'math' ? 'Matematika (< 100)' : 'Pertanyaan Umum'}
                       </p>
                       <div className="weight-stack">
@@ -396,7 +409,7 @@ export default function PlayerClientView({
                           onClick={() => sendPlayerAction('SELECT_WEIGHT', 'easy')}
                         >
                           <span className="w-badge">Mudah</span>
-                          <span className="w-steps">+Rp2.000 / -Rp2.000</span>
+                          <span className="w-steps">Benar +Rp2.000 / Salah -Rp2.000</span>
                         </button>
                         <button
                           type="button"
@@ -404,7 +417,7 @@ export default function PlayerClientView({
                           onClick={() => sendPlayerAction('SELECT_WEIGHT', 'medium')}
                         >
                           <span className="w-badge">Sedang</span>
-                          <span className="w-steps">+Rp4.000 / -Rp4.000</span>
+                          <span className="w-steps">Benar +Rp4.000 / Salah -Rp4.000</span>
                         </button>
                         <button
                           type="button"
@@ -412,7 +425,7 @@ export default function PlayerClientView({
                           onClick={() => sendPlayerAction('SELECT_WEIGHT', 'hard')}
                         >
                           <span className="w-badge">Sulit</span>
-                          <span className="w-steps">+Rp6.000 / -Rp6.000</span>
+                          <span className="w-steps">Benar +Rp6.000 / Salah -Rp6.000</span>
                         </button>
                       </div>
                       <button
@@ -425,150 +438,254 @@ export default function PlayerClientView({
                     </div>
                   )}
 
-                  {hostState.phase === 'QUESTION' && hostState.currentQuestion && (
-                    <div className="player-phase-body">
-                      <div className="question-topbar">
-                        <span className="q-topic-tag">{hostState.currentQuestion.topic}</span>
-                        {secsLeft !== null && <span className="status-chip">Sisa {secsLeft}d</span>}
-                      </div>
-                      <h1 className="player-question-heading">{hostState.currentQuestion.question}</h1>
-                      <div className="question-options">
-                        {hostState.currentQuestion.options.map((optText, idx) => {
-                          const resolved = hostState.lastAnswerCorrect !== null;
-                          const picked =
-                            hostState.lastSelectedIdx !== null ? hostState.lastSelectedIdx : localAnsweredIdx;
-                          let cls = '';
-                          if (resolved) {
-                            if (idx === hostState.currentQuestion.correctIndex) cls = ' opt-correct';
-                            else if (idx === picked && !hostState.lastAnswerCorrect) cls = ' opt-wrong';
-                            else cls = ' opt-dim';
-                          }
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              disabled={resolved || localAnsweredIdx !== null}
-                              className={`option-answer-btn ${COLOR_CLASSES[idx]}${cls}`}
-                              onClick={() => sendPlayerAction('ANSWER', idx)}
-                            >
-                              <span className="opt-letter">{LETTERS[idx]}</span>
-                              <span className="opt-text">{optText}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {hostState.lastAnswerCorrect !== null && (
-                        <div
-                          className={`question-feedback ${
-                            hostState.lastAnswerCorrect ? 'feedback-correct' : 'feedback-wrong'
-                          }`}
-                        >
-                          <div className="feedback-content">
-                            <span className="feedback-icon-mark" aria-hidden="true">
-                              {hostState.lastAnswerCorrect ? <IconCheck /> : <IconClose />}
-                            </span>
-                            <div>
-                              <strong>
-                                {hostState.lastAnswerCorrect
-                                  ? 'Benar! Bidak kamu maju di layar utama.'
-                                  : `Kurang tepat. Jawaban benar: ${
-                                      hostState.currentQuestion.options[hostState.currentQuestion.correctIndex]
-                                    }.`}
-                              </strong>
-                              <p>{hostState.currentQuestion.info}</p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
                   {hostState.phase === 'ANIMATING' && (
                     <div className="player-phase-body">
-                      <h1 className="player-client-title">Bidak Sedang Bergerak</h1>
-                      <p className="panel-hint">
-                        {hostState.toastMessage || 'Lihat layar utama untuk melihat posisi bidak kamu.'}
+                      <h1 className="panel-heading">Bidak Kamu Bergerak</h1>
+                      <p className="phase-desc">
+                        {hostState.toast?.message || 'Perhatikan pergerakan bidak di papan.'}
                       </p>
                     </div>
                   )}
                 </div>
               ) : (
-                <div>
-                  <span className="status-chip">Giliran #{hostState.turnNumber}</span>
-                  <h1 className="player-client-title">
+                <div className="phase-block">
+                  <h1 className="panel-heading">
                     {hostState.phase === 'SPIN'
-                      ? 'Menunggu Roda Putar di Layar Utama'
+                      ? 'Menunggu Roda Putar'
                       : activePlayer
                       ? `Giliran ${activePlayer.name}`
                       : 'Menunggu Giliran'}
                   </h1>
-                  <p className="panel-hint">
-                    {hostState.phase === 'SPIN' && 'Host sedang memutar SPIN THE WHEEL di layar utama.'}
+                  <p className="phase-desc">
+                    {hostState.phase === 'SPIN' && 'Host sedang memutar SPIN THE WHEEL! di layar utama.'}
                     {hostState.phase === 'CHOOSE_CATEGORY' &&
-                      `${activePlayer?.name} sedang memilih kategori soal.`}
+                      `${activePlayer?.name} sedang memilih kategori soal (Umum atau Matematika).`}
                     {hostState.phase === 'CHOOSE_WEIGHT' &&
-                      `${activePlayer?.name} sedang memilih bobot nilai soal.`}
+                      `${activePlayer?.name} memilih ${
+                        hostState.selectedCategory === 'math' ? 'Matematika' : 'Pertanyaan Umum'
+                      } dan sedang menentukan bobot nilai.`}
+                    {hostState.phase === 'QUESTION' &&
+                      `${activePlayer?.name} sedang menjawab pertanyaan.`}
                     {hostState.phase === 'ANIMATING' &&
-                      (hostState.toastMessage || `Bidak ${activePlayer?.name} sedang melangkah di papan.`)}
+                      (hostState.toast?.message || `Bidak ${activePlayer?.name} sedang bergerak di papan.`)}
                   </p>
-
-                  {hostState.phase === 'QUESTION' && hostState.currentQuestion && (
-                    <div className="spectator-question-box">
-                      <span className="q-topic-tag">{hostState.currentQuestion.topic}</span>
-                      <p className="spectator-question-text">{hostState.currentQuestion.question}</p>
-                      <small>
-                        {hostState.lastAnswerCorrect === null
-                          ? `Sedang dijawab oleh ${activePlayer?.name}...`
-                          : hostState.lastAnswerCorrect
-                          ? `${activePlayer?.name} menjawab benar.`
-                          : `${activePlayer?.name} belum tepat.`}
-                      </small>
-                    </div>
-                  )}
                 </div>
               )}
             </section>
 
-            <section className="panel players-panel">
-              <div className="panel-title-row">
-                <h2 className="panel-heading">Pendapatan Pemain</h2>
-                <span className="status-chip">Finish: {tileToRupiah(hostState.boardSize)}</span>
-              </div>
-              <div className="leaderboard-list">
-                {sortedStandings.map((p, rank) => (
-                  <div
-                    key={p.id}
-                    className={`player-row${p.id === myPlayer.id ? ' player-row-active' : ''}`}
-                  >
-                    <span className="token-disc-sm" style={{ backgroundColor: p.color }} aria-hidden="true">
-                      {getInitials(p.name)}
-                    </span>
-                    <div className="player-row-info">
-                      <div className="player-row-top">
-                        <strong>
-                          #{rank + 1} {p.name} {p.id === myPlayer.id ? '(Kamu)' : ''}
-                        </strong>
-                        <span className="player-earnings-value">{tileToRupiah(p.position)}</span>
-                      </div>
-                      <div className="player-row-meta">
-                        <span>
-                          Kotak {p.position}/{hostState.boardSize}
-                        </span>
-                        <span>{p.stats?.correct || 0} benar</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="leaderboard-total-row">
-                <span>Total Semua Pemain</span>
-                <strong>{formatRupiah(totalEarnings)}</strong>
-              </div>
+            {/* Identical Leaderboard & Total Earnings */}
+            <Leaderboard
+              players={hostState.players || []}
+              boardSize={hostState.boardSize || 100}
+              activePlayerIndex={hostState.activePlayerIndex}
+            />
+
+            {/* Identical Riwayat Giliran */}
+            <section className="panel log-panel" aria-labelledby="player-heading-log">
+              <h2 id="player-heading-log" className="panel-heading">
+                Riwayat Giliran
+              </h2>
+              {!hostState.logs || hostState.logs.length === 0 ? (
+                <p className="log-empty">Belum ada giliran selesai.</p>
+              ) : (
+                <ul className="event-log">
+                  {hostState.logs.slice(0, 8).map((entry, idx) => (
+                    <li key={idx}>{entry}</li>
+                  ))}
+                </ul>
+              )}
             </section>
+          </aside>
+        </main>
+      )}
+
+      {/* ACTIVE PLAYER TURN PICKER MODAL (Category & Weight right on phone without scrolling!) */}
+      {myPlayer &&
+        hostState.screen === 'game' &&
+        isMyTurn &&
+        (hostState.phase === 'CHOOSE_CATEGORY' || hostState.phase === 'CHOOSE_WEIGHT') && (
+          <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="player-turn-modal-title">
+            <div className="modal-card">
+              <span className="status-chip turn-highlight-chip">Giliran Kamu</span>
+              {actionError && (
+                <div className="form-error" role="alert">
+                  {actionError}
+                </div>
+              )}
+
+              {hostState.phase === 'CHOOSE_CATEGORY' && (
+                <div className="player-phase-body">
+                  <h2 id="player-turn-modal-title" className="player-client-title">
+                    Pilih Kategori Soal
+                  </h2>
+                  <div className="choice-stack">
+                    <button
+                      type="button"
+                      className="choice-btn choice-general"
+                      onClick={() => sendPlayerAction('SELECT_CATEGORY', 'general')}
+                    >
+                      <strong>Pertanyaan Umum</strong>
+                      <small>Pengetahuan ringan untuk semua umur</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="choice-btn choice-math"
+                      onClick={() => sendPlayerAction('SELECT_CATEGORY', 'math')}
+                    >
+                      <strong>Matematika</strong>
+                      <small>Penjumlahan dan pengurangan di bawah 100</small>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {hostState.phase === 'CHOOSE_WEIGHT' && (
+                <div className="player-phase-body">
+                  <h2 id="player-turn-modal-title" className="player-client-title">
+                    Pilih Bobot Nilai
+                  </h2>
+                  <p className="panel-hint">
+                    Kategori: {hostState.selectedCategory === 'math' ? 'Matematika (< 100)' : 'Pertanyaan Umum'}
+                  </p>
+                  <div className="weight-stack">
+                    <button
+                      type="button"
+                      className="weight-choice-btn weight-btn-easy"
+                      onClick={() => sendPlayerAction('SELECT_WEIGHT', 'easy')}
+                    >
+                      <span className="w-badge">Mudah</span>
+                      <span className="w-steps">Benar +Rp2.000 / Salah -Rp2.000</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="weight-choice-btn weight-btn-medium"
+                      onClick={() => sendPlayerAction('SELECT_WEIGHT', 'medium')}
+                    >
+                      <span className="w-badge">Sedang</span>
+                      <span className="w-steps">Benar +Rp4.000 / Salah -Rp4.000</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="weight-choice-btn weight-btn-hard"
+                      onClick={() => sendPlayerAction('SELECT_WEIGHT', 'hard')}
+                    >
+                      <span className="w-badge">Sulit</span>
+                      <span className="w-steps">Benar +Rp6.000 / Salah -Rp6.000</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm btn-block"
+                    onClick={() => sendPlayerAction('BACK_CATEGORY', null)}
+                  >
+                    Ganti Kategori
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
-      </main>
+
+      {/* SHARED LIVE QUESTION MODAL (Visible to EVERY participant; interactive ONLY for active player!) */}
+      {myPlayer && hostState.screen === 'game' && hostState.phase === 'QUESTION' && q && activePlayer && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="player-live-q-text">
+          <div className="modal-card modal-question-card">
+            <div className="question-topbar">
+              <div className="question-player-chip">
+                <span className="token-disc-sm" style={{ backgroundColor: activePlayer.color }}>
+                  {getInitials(activePlayer.name)}
+                </span>
+                <strong>
+                  {isMyTurn ? `${activePlayer.name} (Giliran Kamu)` : `Giliran ${activePlayer.name}`}
+                </strong>
+              </div>
+              <div className="question-badges">
+                <span className="status-chip">{q.category === 'math' ? 'Matematika' : 'Umum'}</span>
+                <span className="status-chip">
+                  {q.weight.label} (+-{stepRupiah})
+                </span>
+                {secsLeft !== null && <span className="status-chip">Sisa {secsLeft}d</span>}
+              </div>
+            </div>
+
+            {!isMyTurn && !resolved && (
+              <p className="spectator-banner-note">
+                Menonton langsung. Pilihan {activePlayer.name} akan muncul otomatis di sini.
+              </p>
+            )}
+
+            <div className="question-body">
+              <span className="q-topic-tag">{q.topic}</span>
+              <h2 id="player-live-q-text" className="question-text">
+                {q.question}
+              </h2>
+            </div>
+
+            <div className="question-options">
+              {q.options.map((optText, idx) => {
+                const isPicked = pickedIdx === idx;
+                let stateClass = '';
+                if (resolved) {
+                  if (idx === q.correctIndex) stateClass = ' opt-correct';
+                  else if (isPicked && !hostState.lastAnswerCorrect) stateClass = ' opt-wrong';
+                  else stateClass = ' opt-dim';
+                } else if (!isMyTurn) {
+                  stateClass = ' opt-spectator';
+                }
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={!isMyTurn || resolved || localAnsweredIdx !== null}
+                    className={`option-answer-btn ${COLOR_CLASSES[idx]}${stateClass}`}
+                    onClick={() => isMyTurn && sendPlayerAction('ANSWER', idx)}
+                  >
+                    <span className="opt-letter">{LETTERS[idx]}</span>
+                    <span className="opt-text">{optText}</span>
+                    {isPicked && (
+                      <span className="opt-picked-tag">
+                        {isMyTurn ? 'Pilihan Kamu' : `Dipilih ${activePlayer.name}`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {resolved && (
+              <div
+                className={`question-feedback ${
+                  hostState.lastAnswerCorrect ? 'feedback-correct' : 'feedback-wrong'
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                <div className="feedback-content">
+                  <span className="feedback-icon-mark" aria-hidden="true">
+                    {hostState.lastAnswerCorrect ? <IconCheck /> : <IconClose />}
+                  </span>
+                  <div>
+                    <strong>
+                      {hostState.lastAnswerCorrect
+                        ? `Benar. ${activePlayer.name} maju +${q.weight.steps} (+${stepRupiah}).`
+                        : pickedIdx === -1
+                        ? `Waktu habis. ${activePlayer.name} mundur -${q.weight.steps} (-${stepRupiah}).`
+                        : `Kurang tepat. ${activePlayer.name} mundur -${q.weight.steps} (-${stepRupiah}).`}
+                    </strong>
+                    <p>
+                      {hostState.lastAnswerCorrect
+                        ? q.info
+                        : `Jawaban benar: ${q.options[q.correctIndex]}. ${q.info}`}
+                    </p>
+                  </div>
+                </div>
+                <span className="auto-move-label">Bidak bergerak otomatis...</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

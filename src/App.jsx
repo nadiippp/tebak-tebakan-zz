@@ -510,7 +510,7 @@ export default function App() {
     }
   }, [liveInfo, clientRole, connectionState]);
 
-  // Push authoritative Host state via Socket.IO whenever screen/game/toast changes
+  // Push authoritative Host state via Socket.IO whenever screen/game/board animation changes
   useEffect(() => {
     if (!liveInfo?.liveAvailable || clientRole !== 'host' || !socketRef.current) return;
     const payload = {
@@ -529,11 +529,26 @@ export default function App() {
       timerEndsAt: game ? game.timerEndsAt : null,
       logs: game ? game.logs : [],
       winnerId: game ? game.winnerId : null,
-      toastMessage: toast ? toast.message : null,
+      pawnMotion,
+      pulsedTile,
+      activeFeature,
+      toast,
     };
 
     socketRef.current.emit('host:state', payload);
-  }, [liveInfo, clientRole, screen, game, toast, setupDraft.boardSize, setupDraft.timerSeconds, connectionState]);
+  }, [
+    liveInfo,
+    clientRole,
+    screen,
+    game,
+    pawnMotion,
+    pulsedTile,
+    activeFeature,
+    toast,
+    setupDraft.boardSize,
+    setupDraft.timerSeconds,
+    connectionState,
+  ]);
 
   const handleRemoveRemotePlayer = (playerId) => {
     SoundFX.click();

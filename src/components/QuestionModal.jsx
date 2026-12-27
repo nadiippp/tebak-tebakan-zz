@@ -186,6 +186,9 @@ export default function QuestionModal({
               >
                 <span className="opt-letter">{LETTERS[idx]}</span>
                 <span className="opt-text">{optText}</span>
+                {isAnswered && idx === selectedIdx && (
+                  <span className="opt-picked-tag">Dipilih {player.name}</span>
+                )}
               </button>
             );
           })}
