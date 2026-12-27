@@ -22,7 +22,6 @@ export default function PlayerClientView({
   connectionState,
   theme,
   onToggleTheme,
-  onSwitchToHost,
 }) {
   const [myPlayer, setMyPlayer] = useState(loadSavedPlayer);
   const [nameInput, setNameInput] = useState(() => loadSavedPlayer()?.name || '');
@@ -200,9 +199,6 @@ export default function PlayerClientView({
           >
             {theme === 'dark' ? <IconSun /> : <IconMoon />}
             <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onSwitchToHost}>
-            Layar Host
           </button>
         </nav>
       </header>

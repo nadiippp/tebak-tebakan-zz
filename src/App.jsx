@@ -732,11 +732,6 @@ export default function App() {
           connectionState={connectionState}
           theme={theme}
           onToggleTheme={toggleTheme}
-          onSwitchToHost={() => {
-            SoundFX.click();
-            window.history.replaceState({}, '', '/host');
-            setClientRole('host');
-          }}
         />
       </>
     );
