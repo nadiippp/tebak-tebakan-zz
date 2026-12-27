@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { io } from 'socket.io-client';
 import { ULARZZ_BOARDS } from './data/boards';
 import { getQuestion, resetUsed } from './data/questions';
 import { SoundFX } from './utils/audio';
@@ -12,6 +13,7 @@ import SpinWheelModal from './components/SpinWheelModal';
 import QuestionModal from './components/QuestionModal';
 import WinnerModal from './components/WinnerModal';
 import RulesModal from './components/RulesModal';
+import QrCodeModal from './components/QrCodeModal';
 import PlayerClientView from './components/PlayerClientView';
 import {
   IconBoardMark,
@@ -19,6 +21,7 @@ import {
   IconHome,
   IconMenu,
   IconMoon,
+  IconQrCode,
   IconShuffle,
   IconSoundOff,
   IconSoundOn,
@@ -67,9 +70,8 @@ function readInitialTheme() {
   return 'light';
 }
 
-function isLocalHostOrigin() {
-  const h = window.location.hostname;
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+function isHostRoute() {
+  return window.location.pathname.startsWith('/host');
 }
 
 export default function App() {
@@ -81,16 +83,18 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [showWheel, setShowWheel] = useState(false);
   const [showWinner, setShowWinner] = useState(false);
   const [savedMeta, setSavedMeta] = useState(null);
 
-  // Live LAN state (auto-enabled only when served by server/liveServer.mjs)
+  // Live LAN state (Socket.IO + Express, auto-enabled only when served by server/liveServer.mjs)
   const [liveInfo, setLiveInfo] = useState(null);
-  const [clientRole, setClientRole] = useState(() => (isLocalHostOrigin() ? 'host' : 'player'));
+  const [clientRole, setClientRole] = useState(() => (isHostRoute() ? 'host' : 'player'));
   const [roomData, setRoomData] = useState(null);
   const [connectionState, setConnectionState] = useState('closed');
   const [remoteAnswerCommand, setRemoteAnswerCommand] = useState(null);
+  const socketRef = useRef(null);
 
   const [pawnMotion, setPawnMotion] = useState(null);
   const [pulsedTile, setPulsedTile] = useState(null);
@@ -453,57 +457,67 @@ export default function App() {
     });
   }, []);
 
-  // Subscribe to SSE room stream whenever Live LAN server is available
+  // Connect Socket.IO whenever Live LAN server is available
   useEffect(() => {
     if (!liveInfo?.liveAvailable) return;
-    const es = new EventSource('/api/live/events');
-    es.onopen = () => setConnectionState('open');
-    es.onerror = () => setConnectionState('reconnecting');
+    const sock = io({
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+    });
+    socketRef.current = sock;
 
-    es.addEventListener('room', (evt) => {
-      try {
-        const data = JSON.parse(evt.data);
-        setRoomData(data);
-        setConnectionState('open');
-      } catch {
-        // ignore malformed packet
+    sock.on('connect', () => {
+      setConnectionState('open');
+      if (clientRoleRef.current === 'host') {
+        sock.emit('host:register');
       }
     });
 
-    es.addEventListener('player_action', (evt) => {
-      if (clientRoleRef.current !== 'host') return;
-      try {
-        const act = JSON.parse(evt.data);
-        const cur = gameRef.current;
-        if (!cur) return;
-        const active = cur.activePlayerIndex !== null ? cur.players[cur.activePlayerIndex] : null;
-        if (!active || active.id !== act.playerId) return;
+    sock.on('disconnect', () => {
+      setConnectionState('reconnecting');
+    });
 
-        if (act.action === 'SELECT_CATEGORY' && cur.phase === 'CHOOSE_CATEGORY') {
-          SoundFX.click();
-          setGame((prev) => (prev ? { ...prev, selectedCategory: act.payload, phase: 'CHOOSE_WEIGHT' } : prev));
-        } else if (act.action === 'BACK_CATEGORY' && cur.phase === 'CHOOSE_WEIGHT') {
-          SoundFX.click();
-          setGame((prev) => (prev ? { ...prev, phase: 'CHOOSE_CATEGORY' } : prev));
-        } else if (act.action === 'SELECT_WEIGHT' && cur.phase === 'CHOOSE_WEIGHT') {
-          handleSelectWeight(act.payload);
-        } else if (act.action === 'ANSWER' && cur.phase === 'QUESTION') {
-          setRemoteAnswerCommand({ id: act.id, idx: act.payload });
-        }
-      } catch {
-        // ignore
+    sock.on('room:update', (data) => {
+      setRoomData(data);
+    });
+
+    sock.on('host:player_action', (act) => {
+      if (clientRoleRef.current !== 'host') return;
+      const cur = gameRef.current;
+      if (!cur) return;
+      const active = cur.activePlayerIndex !== null ? cur.players[cur.activePlayerIndex] : null;
+      if (!active || active.id !== act.playerId) return;
+
+      if (act.action === 'SELECT_CATEGORY' && cur.phase === 'CHOOSE_CATEGORY') {
+        SoundFX.click();
+        setGame((prev) => (prev ? { ...prev, selectedCategory: act.payload, phase: 'CHOOSE_WEIGHT' } : prev));
+      } else if (act.action === 'BACK_CATEGORY' && cur.phase === 'CHOOSE_WEIGHT') {
+        SoundFX.click();
+        setGame((prev) => (prev ? { ...prev, phase: 'CHOOSE_CATEGORY' } : prev));
+      } else if (act.action === 'SELECT_WEIGHT' && cur.phase === 'CHOOSE_WEIGHT') {
+        handleSelectWeight(act.payload);
+      } else if (act.action === 'ANSWER' && cur.phase === 'QUESTION') {
+        setRemoteAnswerCommand({ id: act.id, idx: act.payload });
       }
     });
 
     return () => {
-      es.close();
+      sock.disconnect();
+      socketRef.current = null;
       setConnectionState('closed');
     };
   }, [liveInfo, handleSelectWeight]);
 
-  // Push authoritative Host state to LAN server whenever screen/game/toast changes
+  // Register as host whenever clientRole switches to host
   useEffect(() => {
-    if (!liveInfo?.liveAvailable || clientRole !== 'host') return;
+    if (liveInfo?.liveAvailable && clientRole === 'host' && socketRef.current?.connected) {
+      socketRef.current.emit('host:register');
+    }
+  }, [liveInfo, clientRole, connectionState]);
+
+  // Push authoritative Host state via Socket.IO whenever screen/game/toast changes
+  useEffect(() => {
+    if (!liveInfo?.liveAvailable || clientRole !== 'host' || !socketRef.current) return;
     const payload = {
       screen,
       boardSize: game ? game.boardSize : setupDraft.boardSize,
@@ -523,25 +537,13 @@ export default function App() {
       toastMessage: toast ? toast.message : null,
     };
 
-    fetch('/api/live/host/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hostState: payload }),
-    }).catch(() => {
-      // ignore transient network hiccup
-    });
-  }, [liveInfo, clientRole, screen, game, toast, setupDraft.boardSize, setupDraft.timerSeconds]);
+    socketRef.current.emit('host:state', payload);
+  }, [liveInfo, clientRole, screen, game, toast, setupDraft.boardSize, setupDraft.timerSeconds, connectionState]);
 
-  const handleRemoveRemotePlayer = async (playerId) => {
+  const handleRemoveRemotePlayer = (playerId) => {
     SoundFX.click();
-    try {
-      await fetch('/api/live/leave', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId }),
-      });
-    } catch {
-      // ignore
+    if (socketRef.current) {
+      socketRef.current.emit('host:remove_player', { playerId });
     }
   };
 
@@ -725,12 +727,14 @@ export default function App() {
       <>
         <canvas id="confetti-canvas" aria-hidden="true" />
         <PlayerClientView
+          socket={socketRef.current}
           roomData={roomData}
           connectionState={connectionState}
           theme={theme}
           onToggleTheme={toggleTheme}
           onSwitchToHost={() => {
             SoundFX.click();
+            window.history.replaceState({}, '', '/host');
             setClientRole('host');
           }}
         />
@@ -752,9 +756,14 @@ export default function App() {
           theme={theme}
           liveInfo={liveInfo}
           remotePlayers={roomData?.remotePlayers || []}
+          onOpenQr={() => {
+            SoundFX.click();
+            setShowQr(true);
+          }}
           onRemoveRemotePlayer={handleRemoveRemotePlayer}
           onSwitchToPlayerView={() => {
             SoundFX.click();
+            window.history.replaceState({}, '', '/');
             setClientRole('player');
           }}
           onToggleTheme={toggleTheme}
@@ -799,6 +808,20 @@ export default function App() {
               className={`topbar-right${mobileMenuOpen ? ' topbar-right-open' : ''}`}
               aria-label="Kontrol permainan"
             >
+              {liveInfo?.liveAvailable && (
+                <button
+                  className="btn btn-forest btn-sm"
+                  type="button"
+                  onClick={() => {
+                    SoundFX.click();
+                    setMobileMenuOpen(false);
+                    setShowQr(true);
+                  }}
+                >
+                  <IconQrCode />
+                  <span>QR Code</span>
+                </button>
+              )}
               <button
                 className="btn btn-secondary btn-sm"
                 type="button"
@@ -1070,6 +1093,8 @@ export default function App() {
       />
 
       <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
+
+      <QrCodeModal isOpen={showQr} liveInfo={liveInfo} onClose={() => setShowQr(false)} />
     </>
   );
 }

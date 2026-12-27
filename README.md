@@ -12,13 +12,20 @@ Aplikasi web game **ULARZZ** (Ular Tangga Tebak-Tebakan Keluarga) dibangun mengg
 - **Bobot Risiko**: Mudah (±2), Sedang (±4), Sulit (±6) — benar maju, salah mundur.
 - **Papan Ular Tangga Visual, Audio Offline & Podium Juara**.
 
-## Cara Menjalankan Live LAN (Join Pakai IP dari HP)
+## Cara Menjalankan Live LAN (Express + Socket.IO + QR Code)
 Pastikan laptop dan semua HP berada di Wi-Fi atau hotspot yang sama, lalu jalankan:
 ```bash
 npm run live
 ```
-- Buka `http://localhost:3000` di laptop ini sebagai **Host (Layar Utama)**.
-- Bagikan alamat IP lokal yang tampil di layar/terminal (contoh `http://192.168.x.x:3000`) agar keluarga bisa join dan menjawab soal langsung dari HP masing-masing.
+Atau jika sudah pernah build, cukup:
+```bash
+npm start
+```
+Terminal akan menampilkan alamat lokal laptop secara otomatis:
+- **Halaman Peserta (HP):** `http://<IP-laptop>:3000`
+- **Layar Host / TV:** `http://<IP-laptop>:3000/host` (atau `http://localhost:3000/host`)
+
+Buka halaman `/host` di browser laptop (mirror ke TV), klik **QR Code Peserta** agar keluarga bisa langsung memindai dari kamera HP dan bergabung real-time!
 
 ## Cara Menjalankan Mode Dev Lokal
 ```bash

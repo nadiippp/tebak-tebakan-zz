@@ -129,6 +129,17 @@ export function IconMenu(props) {
   );
 }
 
+export function IconQrCode(props) {
+  return (
+    <svg {...baseProps} {...props}>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM20 14v3h-2M14 20h3M20 20h1" />
+    </svg>
+  );
+}
+
 export function IconBoardMark(props) {
   return (
     <svg width={26} height={26} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...props}>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { SoundFX } from '../utils/audio';
-import { IconBoardMark, IconBook, IconMoon, IconSun, getInitials } from './Icons';
+import { IconBoardMark, IconBook, IconMoon, IconQrCode, IconSun, getInitials } from './Icons';
 
 export const TOKEN_COLORS = [
   { name: 'Terakota', hex: '#B83B1F' },
@@ -24,6 +24,7 @@ export default function SetupScreen({
   theme,
   liveInfo,
   remotePlayers,
+  onOpenQr,
   onRemoveRemotePlayer,
   onSwitchToPlayerView,
   onToggleTheme,
@@ -49,14 +50,13 @@ export default function SetupScreen({
   };
 
   const handleCopyLanUrl = async () => {
-    if (!liveInfo?.primaryLanUrl) return;
+    if (!liveInfo?.joinUrl) return;
     SoundFX.click();
     try {
-      await navigator.clipboard.writeText(liveInfo.primaryLanUrl);
+      await navigator.clipboard.writeText(liveInfo.joinUrl);
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
-      // Clipboard may be blocked on non-HTTPS LAN origins
       setCopiedUrl(false);
     }
   };
@@ -88,8 +88,14 @@ export default function SetupScreen({
         </div>
         <nav className="setup-nav" aria-label="Pengaturan tampilan dan panduan">
           {liveInfo?.liveAvailable && (
+            <button type="button" className="btn btn-forest btn-sm" onClick={onOpenQr}>
+              <IconQrCode />
+              <span>QR Code Peserta</span>
+            </button>
+          )}
+          {liveInfo?.liveAvailable && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={onSwitchToPlayerView}>
-              Tampilan Pemain
+              Halaman Peserta
             </button>
           )}
           <button
@@ -120,14 +126,18 @@ export default function SetupScreen({
           <section className="live-host-banner" aria-label="Alamat Live LAN untuk bergabung">
             <div className="live-host-info">
               <div className="live-host-title-row">
-                <strong>Mode Live LAN Aktif</strong>
-                <span className="status-chip">{remoteCount} pemain dari HP</span>
+                <strong>Layar Host Live LAN</strong>
+                <span className="status-chip">{remoteCount} peserta dari HP</span>
               </div>
               <p>
-                Minta keluarga di Wi-Fi atau hotspot yang sama membuka alamat ini di browser HP:
+                Peserta di Wi-Fi atau hotspot yang sama cukup scan QR Code atau buka alamat berikut di HP:
               </p>
               <div className="live-url-row">
-                <code className="live-url-code">{liveInfo.primaryLanUrl}</code>
+                <code className="live-url-code">{liveInfo.joinUrl}</code>
+                <button type="button" className="btn btn-forest btn-sm" onClick={onOpenQr}>
+                  <IconQrCode />
+                  <span>Tampilkan QR Code</span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -224,7 +234,9 @@ export default function SetupScreen({
                         </span>
                         <div className="remote-player-meta">
                           <strong>{rp.name}</strong>
-                          <span className="status-chip">HP</span>
+                          <span className="status-chip">
+                            {rp.connected === false ? 'Terputus' : 'Online'}
+                          </span>
                         </div>
                         <button
                           type="button"

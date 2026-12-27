@@ -3,13 +3,13 @@ import { formatRupiah, tileToAmount, tileToRupiah } from '../utils/format';
 import { TOKEN_COLORS } from './SetupScreen';
 import { IconBoardMark, IconCheck, IconClose, IconMoon, IconSun, getInitials } from './Icons';
 
-const PLAYER_SESSION_KEY = 'ularzz_live_player_v1';
+const PLAYER_STORAGE_KEY = 'ularzz_live_player_v2';
 const LETTERS = ['A', 'B', 'C', 'D'];
 const COLOR_CLASSES = ['opt-a', 'opt-b', 'opt-c', 'opt-d'];
 
-function loadSessionPlayer() {
+function loadSavedPlayer() {
   try {
-    const raw = sessionStorage.getItem(PLAYER_SESSION_KEY);
+    const raw = localStorage.getItem(PLAYER_STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -17,15 +17,18 @@ function loadSessionPlayer() {
 }
 
 export default function PlayerClientView({
+  socket,
   roomData,
   connectionState,
   theme,
   onToggleTheme,
   onSwitchToHost,
 }) {
-  const [myPlayer, setMyPlayer] = useState(loadSessionPlayer);
-  const [nameInput, setNameInput] = useState('');
-  const [colorIndex, setColorIndex] = useState(() => Math.floor(Math.random() * TOKEN_COLORS.length));
+  const [myPlayer, setMyPlayer] = useState(loadSavedPlayer);
+  const [nameInput, setNameInput] = useState(() => loadSavedPlayer()?.name || '');
+  const [colorIndex, setColorIndex] = useState(
+    () => loadSavedPlayer()?.colorIndex ?? Math.floor(Math.random() * TOKEN_COLORS.length)
+  );
   const [joinError, setJoinError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -35,30 +38,62 @@ export default function PlayerClientView({
   const remotePlayers = roomData?.remotePlayers || [];
   const hostState = roomData?.hostState || { screen: 'setup', players: [], phase: 'SPIN' };
 
-  // Keep local session in sync if Host kicked this player while in lobby
+  // Auto-rejoin over Socket.IO whenever socket connects & a saved player session exists
   useEffect(() => {
-    if (!myPlayer) return;
-    if (hostState.screen === 'setup') {
-      const stillInLobby = remotePlayers.some((p) => p.id === myPlayer.id);
-      if (!stillInLobby && remotePlayers.length >= 0 && roomData) {
-        // Only clear if we received an authoritative room snapshot without us
-        setMyPlayer(null);
-        try {
-          sessionStorage.removeItem(PLAYER_SESSION_KEY);
-        } catch {
-          // ignore
+    if (!socket || connectionState !== 'open' || !myPlayer) return;
+    socket.emit(
+      'player:join',
+      { playerId: myPlayer.id, name: myPlayer.name, colorIndex: myPlayer.colorIndex },
+      (res) => {
+        if (res && res.ok && res.player) {
+          setMyPlayer(res.player);
+          try {
+            localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify(res.player));
+          } catch {
+            // ignore
+          }
+        } else if (res && !res.ok) {
+          setMyPlayer(null);
+          try {
+            localStorage.removeItem(PLAYER_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
         }
       }
-    }
-  }, [roomData, remotePlayers, hostState.screen, myPlayer]);
+    );
+  }, [socket, connectionState]);
 
-  // Reset local answered selection when a new question arrives
+  // If Host removed this player while in lobby, clear local session
+  useEffect(() => {
+    if (!myPlayer || !roomData || hostState.screen !== 'setup') return;
+    const stillInLobby = remotePlayers.some((p) => p.id === myPlayer.id);
+    if (!stillInLobby && connectionState === 'open') {
+      // Wait briefly before clearing in case reconnect ack is still in flight
+      const timer = setTimeout(() => {
+        setMyPlayer((cur) => {
+          if (!cur) return null;
+          const existsNow = (roomData?.remotePlayers || []).some((p) => p.id === cur.id);
+          if (!existsNow) {
+            try {
+              localStorage.removeItem(PLAYER_STORAGE_KEY);
+            } catch {
+              // ignore
+            }
+            return null;
+          }
+          return cur;
+        });
+      }, 600);
+      return () => clearTimeout(timer);
+    }
+  }, [roomData, remotePlayers, hostState.screen, myPlayer, connectionState]);
+
   useEffect(() => {
     setLocalAnsweredIdx(null);
     setActionError('');
   }, [hostState.currentQuestion?.question, hostState.phase]);
 
-  // Sync countdown timer on phone from hostState.timerEndsAt
   useEffect(() => {
     if (hostState.phase !== 'QUESTION' || !hostState.timerEndsAt || hostState.lastAnswerCorrect !== null) {
       setSecsLeft(null);
@@ -73,79 +108,59 @@ export default function PlayerClientView({
     return () => clearInterval(id);
   }, [hostState.phase, hostState.timerEndsAt, hostState.lastAnswerCorrect]);
 
-  const handleJoin = async (e) => {
+  const handleJoin = (e) => {
     e.preventDefault();
     const trimmed = nameInput.trim();
     if (!trimmed) {
       setJoinError('Isi nama panggilan kamu terlebih dahulu.');
       return;
     }
+    if (!socket || connectionState !== 'open') {
+      setJoinError('Belum terhubung ke server Host. Pastikan satu jaringan Wi-Fi.');
+      return;
+    }
+
     setSubmitting(true);
     setJoinError('');
-    try {
-      const res = await fetch('/api/live/join', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, colorIndex }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setJoinError(data.error || 'Gagal bergabung ke room.');
+    socket.emit('player:join', { name: trimmed, colorIndex }, (res) => {
+      setSubmitting(false);
+      if (!res || !res.ok) {
+        setJoinError(res?.error || 'Gagal bergabung ke room.');
       } else {
-        setMyPlayer(data.player);
+        setMyPlayer(res.player);
         try {
-          sessionStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(data.player));
+          localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify(res.player));
         } catch {
           // ignore
         }
       }
-    } catch {
-      setJoinError('Tidak dapat terhubung ke laptop Host. Pastikan satu jaringan Wi-Fi.');
-    } finally {
-      setSubmitting(false);
-    }
+    });
   };
 
-  const handleLeave = async () => {
-    if (!myPlayer) return;
-    try {
-      await fetch('/api/live/leave', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId: myPlayer.id }),
-      });
-    } catch {
-      // ignore
+  const handleLeave = () => {
+    if (socket && myPlayer) {
+      socket.emit('player:leave', { playerId: myPlayer.id });
     }
     setMyPlayer(null);
     try {
-      sessionStorage.removeItem(PLAYER_SESSION_KEY);
+      localStorage.removeItem(PLAYER_STORAGE_KEY);
     } catch {
       // ignore
     }
   };
 
-  const sendPlayerAction = async (action, payload) => {
-    if (!myPlayer) return;
+  const sendPlayerAction = (action, payload) => {
+    if (!socket || !myPlayer) return;
     setActionError('');
     if (action === 'ANSWER') {
       setLocalAnsweredIdx(payload);
     }
-    try {
-      const res = await fetch('/api/live/player/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId: myPlayer.id, action, payload }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setActionError(data.error || 'Gagal mengirim pilihan ke Host.');
+    socket.emit('player:action', { playerId: myPlayer.id, action, payload }, (res) => {
+      if (!res || !res.ok) {
+        setActionError(res?.error || 'Gagal mengirim pilihan ke Host.');
         if (action === 'ANSWER') setLocalAnsweredIdx(null);
       }
-    } catch {
-      setActionError('Koneksi ke laptop Host terputus. Coba tekan lagi.');
-      if (action === 'ANSWER') setLocalAnsweredIdx(null);
-    }
+    });
   };
 
   const activePlayer =
@@ -173,10 +188,10 @@ export default function PlayerClientView({
           <IconBoardMark />
           <span className="brand-wordmark">ULARZZ</span>
           <span className="status-chip">
-            {connectionState === 'open' ? 'Live LAN' : 'Menyambung...'}
+            {connectionState === 'open' ? 'Terhubung' : 'Menyambung...'}
           </span>
         </div>
-        <nav className="setup-nav" aria-label="Kontrol tampilan pemain">
+        <nav className="setup-nav" aria-label="Kontrol tampilan peserta">
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -187,13 +202,12 @@ export default function PlayerClientView({
             <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onSwitchToHost}>
-            Mode Host
+            Layar Host
           </button>
         </nav>
       </header>
 
       <main className="player-client-main">
-        {/* CASE 1: NOT JOINED YET */}
         {!myPlayer && (
           <section className="panel player-join-card">
             <h1 className="player-client-title">Gabung Permainan ULARZZ</h1>
@@ -262,7 +276,6 @@ export default function PlayerClientView({
           </section>
         )}
 
-        {/* CASE 2: JOINED & WAITING IN LOBBY */}
         {myPlayer && hostState.screen === 'setup' && (
           <section className="panel player-join-card">
             <div className="active-player-banner">
@@ -281,11 +294,11 @@ export default function PlayerClientView({
 
             <h1 className="player-client-title">Menunggu Host Memulai</h1>
             <p className="panel-hint">
-              Nama kamu sudah muncul di layar utama Host. Permainan akan otomatis terbuka di sini saat Host menekan Mulai.
+              Nama kamu sudah tampil di layar Host / TV. Permainan akan otomatis terbuka di sini saat Host menekan Mulai.
             </p>
 
             <div className="remote-lobby-list">
-              <h2 className="panel-heading">Pemain dari HP ({remotePlayers.length})</h2>
+              <h2 className="panel-heading">Peserta dari HP ({remotePlayers.length})</h2>
               <div className="remote-chips-wrap">
                 {remotePlayers.map((rp) => (
                   <span key={rp.id} className="remote-player-pill">
@@ -306,10 +319,8 @@ export default function PlayerClientView({
           </section>
         )}
 
-        {/* CASE 3: GAME IN PROGRESS */}
         {myPlayer && hostState.screen === 'game' && (
           <div className="player-arena-stack">
-            {/* My status bar */}
             <section className="panel player-self-bar">
               <div className="active-player-banner player-self-banner">
                 <span
@@ -332,7 +343,6 @@ export default function PlayerClientView({
               </div>
             </section>
 
-            {/* Active turn interaction or live spectator */}
             <section className="panel player-turn-card" aria-live="polite">
               {actionError && (
                 <div className="form-error" role="alert">
@@ -524,7 +534,6 @@ export default function PlayerClientView({
               )}
             </section>
 
-            {/* Live Standings */}
             <section className="panel players-panel">
               <div className="panel-title-row">
                 <h2 className="panel-heading">Pendapatan Pemain</h2>
