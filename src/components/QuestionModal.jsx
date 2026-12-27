@@ -13,6 +13,7 @@ export default function QuestionModal({
   player,
   question,
   timerSeconds,
+  remoteAnswerCommand,
   onAnswerResolved,
   onMovePawn,
 }) {
@@ -41,7 +42,7 @@ export default function QuestionModal({
       } else {
         SoundFX.wrong();
       }
-      onAnswerResolvedRef.current(isCorrect);
+      onAnswerResolvedRef.current(isCorrect, idx);
 
       if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
       autoMoveTimerRef.current = setTimeout(() => {
@@ -50,6 +51,12 @@ export default function QuestionModal({
     },
     [question]
   );
+
+  // Trigger answer when the active remote player taps an option on their phone
+  useEffect(() => {
+    if (!isOpen || !remoteAnswerCommand) return;
+    handleSelect(remoteAnswerCommand.idx);
+  }, [isOpen, remoteAnswerCommand, handleSelect]);
 
   useEffect(() => {
     return () => {

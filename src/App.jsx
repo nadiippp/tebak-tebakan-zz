@@ -12,6 +12,7 @@ import SpinWheelModal from './components/SpinWheelModal';
 import QuestionModal from './components/QuestionModal';
 import WinnerModal from './components/WinnerModal';
 import RulesModal from './components/RulesModal';
+import PlayerClientView from './components/PlayerClientView';
 import {
   IconBoardMark,
   IconBook,
@@ -66,6 +67,11 @@ function readInitialTheme() {
   return 'light';
 }
 
+function isLocalHostOrigin() {
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+}
+
 export default function App() {
   const [setupDraft, setSetupDraft] = useState(createInitialDraft);
   const [setupError, setSetupError] = useState('');
@@ -79,11 +85,41 @@ export default function App() {
   const [showWinner, setShowWinner] = useState(false);
   const [savedMeta, setSavedMeta] = useState(null);
 
+  // Live LAN state (auto-enabled only when served by server/liveServer.mjs)
+  const [liveInfo, setLiveInfo] = useState(null);
+  const [clientRole, setClientRole] = useState(() => (isLocalHostOrigin() ? 'host' : 'player'));
+  const [roomData, setRoomData] = useState(null);
+  const [connectionState, setConnectionState] = useState('closed');
+  const [remoteAnswerCommand, setRemoteAnswerCommand] = useState(null);
+
   const [pawnMotion, setPawnMotion] = useState(null);
   const [pulsedTile, setPulsedTile] = useState(null);
   const [activeFeature, setActiveFeature] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+  const gameRef = useRef(null);
+  const clientRoleRef = useRef(clientRole);
+
+  gameRef.current = game;
+  clientRoleRef.current = clientRole;
+
+  // Probe local Live LAN server on mount (silently stays offline on GitHub Pages)
+  useEffect(() => {
+    let active = true;
+    fetch('/api/live/info', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data && data.liveAvailable) {
+          setLiveInfo(data);
+        }
+      })
+      .catch(() => {
+        // Static hosting (GitHub Pages) or offline mode: no live server
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Sync theme attribute on <html>
   useEffect(() => {
@@ -166,13 +202,38 @@ export default function App() {
   // ==================== START / RESUME / RESTART ====================
 
   const handleStartGame = () => {
-    const activeDrafts = setupDraft.players.slice(0, setupDraft.playerCount);
-    const resolvedNames = activeDrafts.map((d, i) => d.name.trim() || `Pemain ${i + 1}`);
+    const remoteList = liveInfo?.liveAvailable ? roomData?.remotePlayers || [] : [];
+    const remoteCount = remoteList.length;
+    const maxLocal = Math.max(0, 10 - remoteCount);
+    const minLocal = Math.max(0, 2 - remoteCount);
+    const localCount = Math.min(maxLocal, Math.max(minLocal, setupDraft.playerCount));
+
+    const activeLocalDrafts = setupDraft.players.slice(0, localCount);
+    const combinedEntries = [
+      ...remoteList.map((rp) => ({
+        id: rp.id,
+        name: rp.name.trim(),
+        color: TOKEN_COLORS[rp.colorIndex % TOKEN_COLORS.length].hex,
+        isRemote: true,
+      })),
+      ...activeLocalDrafts.map((d, i) => ({
+        id: `p_${i + 1}`,
+        name: d.name.trim() || `Pemain ${remoteCount + i + 1}`,
+        color: TOKEN_COLORS[d.colorIndex % TOKEN_COLORS.length].hex,
+        isRemote: false,
+      })),
+    ];
+
+    if (combinedEntries.length < 2) {
+      setSetupError('Minimal diperlukan 2 pemain untuk memulai permainan.');
+      return;
+    }
+
     const lowerSet = new Set();
-    for (const name of resolvedNames) {
-      const key = name.toLowerCase();
+    for (const entry of combinedEntries) {
+      const key = entry.name.toLowerCase();
       if (lowerSet.has(key)) {
-        setSetupError(`Nama "${name}" dipakai lebih dari satu pemain. Bedakan nama panggilan agar mudah dibaca.`);
+        setSetupError(`Nama "${entry.name}" dipakai lebih dari satu pemain. Bedakan nama panggilan agar mudah dibaca.`);
         return;
       }
       lowerSet.add(key);
@@ -182,10 +243,11 @@ export default function App() {
     SoundFX.click();
     resetUsed();
 
-    const players = activeDrafts.map((d, i) => ({
-      id: `p_${i + 1}`,
-      name: resolvedNames[i],
-      color: TOKEN_COLORS[d.colorIndex % TOKEN_COLORS.length].hex,
+    const players = combinedEntries.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      color: entry.color,
+      isRemote: entry.isRemote,
       position: 1,
       stats: {
         turns: 0,
@@ -210,6 +272,8 @@ export default function App() {
       selectedWeight: null,
       currentQuestion: null,
       lastAnswerCorrect: null,
+      lastSelectedIdx: null,
+      timerEndsAt: null,
       remainingTurnPool: players.map((_, idx) => idx),
       logs: [],
       winnerId: null,
@@ -339,11 +403,11 @@ export default function App() {
     setGame((prev) => (prev ? { ...prev, selectedCategory: category, phase: 'CHOOSE_WEIGHT' } : prev));
   };
 
-  const handleSelectWeight = (weightKey) => {
+  const handleSelectWeight = useCallback((weightKey) => {
     SoundFX.click();
-    const q = getQuestion(game.selectedCategory, weightKey);
     setGame((prev) => {
       if (!prev) return prev;
+      const q = getQuestion(prev.selectedCategory, weightKey);
       const players = prev.players.map((p, idx) =>
         idx === prev.activePlayerIndex && weightKey === 'hard'
           ? { ...p, stats: { ...p.stats, hardPicked: p.stats.hardPicked + 1 } }
@@ -355,12 +419,14 @@ export default function App() {
         selectedWeight: weightKey,
         currentQuestion: q,
         lastAnswerCorrect: null,
+        lastSelectedIdx: null,
+        timerEndsAt: prev.timerSeconds > 0 ? Date.now() + prev.timerSeconds * 1000 : null,
         phase: 'QUESTION',
       };
     });
-  };
+  }, []);
 
-  const handleAnswerResolved = useCallback((isCorrect) => {
+  const handleAnswerResolved = useCallback((isCorrect, selectedIdx = null) => {
     setGame((prev) => {
       if (!prev) return prev;
       const q = prev.currentQuestion;
@@ -377,9 +443,107 @@ export default function App() {
           },
         };
       });
-      return { ...prev, players, lastAnswerCorrect: isCorrect };
+      return {
+        ...prev,
+        players,
+        lastAnswerCorrect: isCorrect,
+        lastSelectedIdx: selectedIdx,
+        timerEndsAt: null,
+      };
     });
   }, []);
+
+  // Subscribe to SSE room stream whenever Live LAN server is available
+  useEffect(() => {
+    if (!liveInfo?.liveAvailable) return;
+    const es = new EventSource('/api/live/events');
+    es.onopen = () => setConnectionState('open');
+    es.onerror = () => setConnectionState('reconnecting');
+
+    es.addEventListener('room', (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+        setRoomData(data);
+        setConnectionState('open');
+      } catch {
+        // ignore malformed packet
+      }
+    });
+
+    es.addEventListener('player_action', (evt) => {
+      if (clientRoleRef.current !== 'host') return;
+      try {
+        const act = JSON.parse(evt.data);
+        const cur = gameRef.current;
+        if (!cur) return;
+        const active = cur.activePlayerIndex !== null ? cur.players[cur.activePlayerIndex] : null;
+        if (!active || active.id !== act.playerId) return;
+
+        if (act.action === 'SELECT_CATEGORY' && cur.phase === 'CHOOSE_CATEGORY') {
+          SoundFX.click();
+          setGame((prev) => (prev ? { ...prev, selectedCategory: act.payload, phase: 'CHOOSE_WEIGHT' } : prev));
+        } else if (act.action === 'BACK_CATEGORY' && cur.phase === 'CHOOSE_WEIGHT') {
+          SoundFX.click();
+          setGame((prev) => (prev ? { ...prev, phase: 'CHOOSE_CATEGORY' } : prev));
+        } else if (act.action === 'SELECT_WEIGHT' && cur.phase === 'CHOOSE_WEIGHT') {
+          handleSelectWeight(act.payload);
+        } else if (act.action === 'ANSWER' && cur.phase === 'QUESTION') {
+          setRemoteAnswerCommand({ id: act.id, idx: act.payload });
+        }
+      } catch {
+        // ignore
+      }
+    });
+
+    return () => {
+      es.close();
+      setConnectionState('closed');
+    };
+  }, [liveInfo, handleSelectWeight]);
+
+  // Push authoritative Host state to LAN server whenever screen/game/toast changes
+  useEffect(() => {
+    if (!liveInfo?.liveAvailable || clientRole !== 'host') return;
+    const payload = {
+      screen,
+      boardSize: game ? game.boardSize : setupDraft.boardSize,
+      phase: game ? game.phase : 'SPIN',
+      turnNumber: game ? game.turnNumber : 1,
+      players: game ? game.players : [],
+      activePlayerIndex: game ? game.activePlayerIndex : null,
+      selectedCategory: game ? game.selectedCategory : null,
+      selectedWeight: game ? game.selectedWeight : null,
+      currentQuestion: game ? game.currentQuestion : null,
+      lastAnswerCorrect: game ? game.lastAnswerCorrect : null,
+      lastSelectedIdx: game ? game.lastSelectedIdx : null,
+      timerSeconds: game ? game.timerSeconds : setupDraft.timerSeconds,
+      timerEndsAt: game ? game.timerEndsAt : null,
+      logs: game ? game.logs : [],
+      winnerId: game ? game.winnerId : null,
+      toastMessage: toast ? toast.message : null,
+    };
+
+    fetch('/api/live/host/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostState: payload }),
+    }).catch(() => {
+      // ignore transient network hiccup
+    });
+  }, [liveInfo, clientRole, screen, game, toast, setupDraft.boardSize, setupDraft.timerSeconds]);
+
+  const handleRemoveRemotePlayer = async (playerId) => {
+    SoundFX.click();
+    try {
+      await fetch('/api/live/leave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId }),
+      });
+    } catch {
+      // ignore
+    }
+  };
 
   // ==================== BOARD MOVEMENT ANIMATION ====================
 
@@ -556,6 +720,24 @@ export default function App() {
   const activePlayer =
     game && game.activePlayerIndex !== null ? game.players[game.activePlayerIndex] : null;
 
+  if (liveInfo?.liveAvailable && clientRole === 'player') {
+    return (
+      <>
+        <canvas id="confetti-canvas" aria-hidden="true" />
+        <PlayerClientView
+          roomData={roomData}
+          connectionState={connectionState}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onSwitchToHost={() => {
+            SoundFX.click();
+            setClientRole('host');
+          }}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <canvas id="confetti-canvas" aria-hidden="true" />
@@ -568,6 +750,13 @@ export default function App() {
           setSetupError={setSetupError}
           savedMeta={savedMeta}
           theme={theme}
+          liveInfo={liveInfo}
+          remotePlayers={roomData?.remotePlayers || []}
+          onRemoveRemotePlayer={handleRemoveRemotePlayer}
+          onSwitchToPlayerView={() => {
+            SoundFX.click();
+            setClientRole('player');
+          }}
           onToggleTheme={toggleTheme}
           onResumeSaved={handleResumeSaved}
           onDiscardSaved={handleDiscardSaved}
@@ -863,6 +1052,7 @@ export default function App() {
         player={activePlayer}
         question={game?.currentQuestion}
         timerSeconds={game?.timerSeconds || 0}
+        remoteAnswerCommand={remoteAnswerCommand}
         onAnswerResolved={handleAnswerResolved}
         onMovePawn={handleExecuteMovement}
       />

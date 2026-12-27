@@ -12,7 +12,15 @@ Aplikasi web game **ULARZZ** (Ular Tangga Tebak-Tebakan Keluarga) dibangun mengg
 - **Bobot Risiko**: Mudah (±2), Sedang (±4), Sulit (±6) — benar maju, salah mundur.
 - **Papan Ular Tangga Visual, Audio Offline & Podium Juara**.
 
-## 🚀 Cara Menjalankan di Lokal
+## Cara Menjalankan Live LAN (Join Pakai IP dari HP)
+Pastikan laptop dan semua HP berada di Wi-Fi atau hotspot yang sama, lalu jalankan:
+```bash
+npm run live
+```
+- Buka `http://localhost:3000` di laptop ini sebagai **Host (Layar Utama)**.
+- Bagikan alamat IP lokal yang tampil di layar/terminal (contoh `http://192.168.x.x:3000`) agar keluarga bisa join dan menjawab soal langsung dari HP masing-masing.
+
+## Cara Menjalankan Mode Dev Lokal
 ```bash
 npm install
 npm run dev
