@@ -1,7 +1,7 @@
 /**
- * ULARZZ: Currency Helpers (Rp1.000 per kotak, Rp100.000 di kotak 100)
+ * ULARZZ: Currency Helpers (Rp500 per kotak, Rp50.000 di kotak 100)
  */
-export const VALUE_PER_TILE = 1000;
+export const VALUE_PER_TILE = 500;
 
 export function formatRupiah(amount) {
   const num = Math.max(0, Math.round(Number(amount) || 0));

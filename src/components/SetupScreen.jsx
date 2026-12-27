@@ -113,7 +113,7 @@ export default function SetupScreen({
         <section className="setup-intro">
           <h1 className="game-title">ULARZZ</h1>
           <p className="hero-subtitle">
-            Ular tangga tebak-tebakan keluarga. Setiap kotak bernilai Rp1.000 hingga Rp100.000 di kotak akhir.
+            Ular tangga tebak-tebakan keluarga. Setiap kotak bernilai Rp500 hingga Rp50.000 di kotak akhir.
           </p>
         </section>
 
@@ -310,12 +310,12 @@ export default function SetupScreen({
             <h2 id="heading-settings">Aturan Meja</h2>
 
             <fieldset className="setting-group">
-              <legend className="setting-label">Ukuran Papan (Rp1.000 per kotak)</legend>
+              <legend className="setting-label">Ukuran Papan (Rp500 per kotak)</legend>
               <div className="option-cards option-cards-3">
                 {[
-                  { size: 36, title: 'Cepat', sub: '36 Kotak (6x6)', prize: 'Maks Rp36.000' },
-                  { size: 64, title: 'Standar', sub: '64 Kotak (8x8)', prize: 'Maks Rp64.000' },
-                  { size: 100, title: 'Klasik', sub: '100 Kotak (10x10)', prize: 'Maks Rp100.000' },
+                  { size: 36, title: 'Cepat', sub: '36 Kotak (6x6)', prize: 'Maks Rp18.000' },
+                  { size: 64, title: 'Standar', sub: '64 Kotak (8x8)', prize: 'Maks Rp32.000' },
+                  { size: 100, title: 'Klasik', sub: '100 Kotak (10x10)', prize: 'Maks Rp50.000' },
                 ].map((opt) => {
                   const active = setupDraft.boardSize === opt.size;
                   return (
@@ -395,9 +395,9 @@ export default function SetupScreen({
 
             <div className="weight-summary" aria-label="Ringkasan bobot nilai">
               <span>Bobot soal:</span>
-              <span>Mudah (+-Rp2.000)</span>
-              <span>Sedang (+-Rp4.000)</span>
-              <span>Sulit (+-Rp6.000)</span>
+              <span>Mudah (+-Rp1.000)</span>
+              <span>Sedang (+-Rp2.000)</span>
+              <span>Sulit (+-Rp3.000)</span>
             </div>
 
             <div className="setup-cta">

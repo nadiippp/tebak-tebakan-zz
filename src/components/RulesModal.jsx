@@ -49,19 +49,19 @@ export default function RulesModal({ isOpen, onClose }) {
             <strong>Putar Roda Giliran</strong>: Gunakan SPIN THE WHEEL untuk menentukan pemain yang mendapat giliran.
           </li>
           <li>
-            <strong>Pertanyaan Acak Langsung Muncul</strong>: Pemain terpilih langsung mendapat pertanyaan acak (<em>Pertanyaan Umum</em> semua umur atau <em>Matematika</em> penjumlahan dan pengurangan di bawah 100) dengan bobot nilai acak. Setiap kotak bernilai <strong>Rp1.000</strong> (hingga <strong>Rp100.000</strong> di kotak 100):
+            <strong>Pertanyaan Acak Langsung Muncul</strong>: Pemain terpilih langsung mendapat pertanyaan acak (<em>Pertanyaan Umum</em> semua umur atau <em>Matematika</em> penjumlahan dan pengurangan di bawah 100) dengan bobot nilai acak. Setiap kotak bernilai <strong>Rp500</strong> (hingga <strong>Rp50.000</strong> di kotak 100):
             <ul>
               <li>
-                <strong>Mudah</strong>: Benar maju <strong>+2 (+Rp2.000)</strong>, Salah mundur{' '}
-                <strong>-2 (-Rp2.000)</strong>
+                <strong>Mudah</strong>: Benar maju <strong>+2 (+Rp1.000)</strong>, Salah mundur{' '}
+                <strong>-2 (-Rp1.000)</strong>
               </li>
               <li>
-                <strong>Sedang</strong>: Benar maju <strong>+4 (+Rp4.000)</strong>, Salah mundur{' '}
-                <strong>-4 (-Rp4.000)</strong>
+                <strong>Sedang</strong>: Benar maju <strong>+4 (+Rp2.000)</strong>, Salah mundur{' '}
+                <strong>-4 (-Rp2.000)</strong>
               </li>
               <li>
-                <strong>Sulit</strong>: Benar maju <strong>+6 (+Rp6.000)</strong>, Salah mundur{' '}
-                <strong>-6 (-Rp6.000)</strong>
+                <strong>Sulit</strong>: Benar maju <strong>+6 (+Rp3.000)</strong>, Salah mundur{' '}
+                <strong>-6 (-Rp3.000)</strong>
               </li>
             </ul>
           </li>
@@ -69,7 +69,7 @@ export default function RulesModal({ isOpen, onClose }) {
             <strong>Naik Tangga dan Hindari Ular</strong>: Berhenti di pangkal tangga langsung naik ke puncak. Berhenti di kepala ular membuat bidak turun ke ekor.
           </li>
           <li>
-            <strong>Menang</strong>: Pemain pertama yang mencapai kotak <strong>FINISH</strong> menjadi juara. Posisi mundur tidak pernah kurang dari kotak 1 (Rp1.000).
+            <strong>Menang</strong>: Pemain pertama yang mencapai kotak <strong>FINISH</strong> menjadi juara. Posisi mundur tidak pernah kurang dari kotak 1 (Rp500).
           </li>
         </ol>
         <div className="modal-footer-center">

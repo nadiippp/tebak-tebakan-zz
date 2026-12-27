@@ -8,7 +8,7 @@ Reading this as: an interactive family Snakes & Ladders trivia board game for al
 - **Identity Motif**: Tactile walnut frame around the board, double-rule game header dividers, and circular initial-stamped wooden tokens that match between lobby, board, wheel, and leaderboard.
 - **Focal Point Per Screen**:
   - Setup screen: The player roster & board-prize selector leading to the single primary start action.
-  - Arena screen: The physical Snakes & Ladders board (`Rp1.000` to `Rp100.000`). Everything in the side column defers to it.
+  - Arena screen: The physical Snakes & Ladders board (`Rp500` to `Rp50.000`). Everything in the side column defers to it.
   - Modals: The spinning wheel or active question card.
 
 ## Dials
@@ -44,7 +44,7 @@ All pairings verified with `contrast-check.py` (WCAG AA >= 4.5:1 normal text, >=
 
 ## Typography
 - **Display (`Fredoka`)**: Warm rounded letterforms fitting a physical family board game without looking childish or generic SaaS.
-- **Body (`Nunito`)**: High x-height, clear numeral shapes for Rupiah figures (`Rp1.000` to `Rp100.000`) and fast reading from across a living room.
+- **Body (`Nunito`)**: High x-height, clear numeral shapes for Rupiah figures (`Rp500` to `Rp50.000`) and fast reading from across a living room.
 - No wide-tracked uppercase template labels; no monospace-as-aesthetic.
 
 ## Radii, Elevation & Texture
