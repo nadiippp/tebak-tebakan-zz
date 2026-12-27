@@ -1897,6 +1897,27 @@ select:disabled,
   text-overflow: ellipsis;
 }
 
+.empty-roster-state {
+  padding: 20px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-ground);
+  border: 1px dashed var(--border-control);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.empty-roster-state p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+}
+
+.waiting-more-hint {
+  margin-top: 12px;
+}
+
 /* Player Phone View */
 .player-client-main {
   flex: 1;

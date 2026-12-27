@@ -26,7 +26,6 @@ export default function SetupScreen({
   remotePlayers,
   onOpenQr,
   onRemoveRemotePlayer,
-  onSwitchToPlayerView,
   onToggleTheme,
   onResumeSaved,
   onDiscardSaved,
@@ -35,11 +34,12 @@ export default function SetupScreen({
 }) {
   const [copiedUrl, setCopiedUrl] = React.useState(false);
 
+  const isLiveHost = Boolean(liveInfo?.liveAvailable);
   const remoteCount = (remotePlayers || []).length;
-  const maxLocalPlayers = Math.max(0, 10 - remoteCount);
-  const minLocalPlayers = Math.max(0, 2 - remoteCount);
-  const localCount = Math.min(maxLocalPlayers, Math.max(minLocalPlayers, setupDraft.playerCount));
-  const totalPlayers = remoteCount + localCount;
+  const maxLocalPlayers = isLiveHost ? 0 : 10;
+  const minLocalPlayers = isLiveHost ? 0 : 2;
+  const localCount = isLiveHost ? 0 : Math.min(maxLocalPlayers, Math.max(minLocalPlayers, setupDraft.playerCount));
+  const totalPlayers = isLiveHost ? remoteCount : localCount;
 
   const updatePlayerCount = (delta) => {
     const next = localCount + delta;
@@ -87,15 +87,10 @@ export default function SetupScreen({
           <span className="brand-wordmark">ULARZZ</span>
         </div>
         <nav className="setup-nav" aria-label="Pengaturan tampilan dan panduan">
-          {liveInfo?.liveAvailable && (
+          {isLiveHost && (
             <button type="button" className="btn btn-forest btn-sm" onClick={onOpenQr}>
               <IconQrCode />
               <span>QR Code Peserta</span>
-            </button>
-          )}
-          {liveInfo?.liveAvailable && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onSwitchToPlayerView}>
-              Halaman Peserta
             </button>
           )}
           <button
@@ -179,36 +174,40 @@ export default function SetupScreen({
           <section className="panel setup-panel" aria-labelledby="heading-players">
             <div className="panel-header">
               <div>
-                <h2 id="heading-players">Daftar Pemain ({totalPlayers})</h2>
+                <h2 id="heading-players">
+                  {isLiveHost ? `Peserta Bergabung (${remoteCount}/10)` : `Daftar Pemain (${totalPlayers})`}
+                </h2>
                 <p className="panel-hint">
-                  {liveInfo?.liveAvailable
-                    ? 'Pemain yang join dari HP muncul otomatis di sini. Kamu tetap bisa tambah pemain lokal (untuk anak tanpa HP).'
+                  {isLiveHost
+                    ? 'Laptop ini bertindak sebagai Host. Semua peserta bergabung langsung dari HP masing-masing (minimal 2 peserta).'
                     : 'Isi panggilan (2 sampai 10 pemain). Klik bidak untuk mengganti warna kayu.'}
                 </p>
               </div>
-              <div className="player-count-control" role="group" aria-label="Jumlah pemain lokal">
-                <button
-                  className="btn-stepper"
-                  type="button"
-                  aria-label="Kurangi pemain lokal"
-                  disabled={localCount <= minLocalPlayers}
-                  onClick={() => updatePlayerCount(-1)}
-                >
-                  -
-                </button>
-                <span className="count-readout" aria-live="polite" title="Jumlah pemain lokal di laptop">
-                  {localCount}
-                </span>
-                <button
-                  className="btn-stepper"
-                  type="button"
-                  aria-label="Tambah pemain lokal"
-                  disabled={localCount >= maxLocalPlayers}
-                  onClick={() => updatePlayerCount(1)}
-                >
-                  +
-                </button>
-              </div>
+              {!isLiveHost && (
+                <div className="player-count-control" role="group" aria-label="Jumlah pemain">
+                  <button
+                    className="btn-stepper"
+                    type="button"
+                    aria-label="Kurangi jumlah pemain"
+                    disabled={localCount <= minLocalPlayers}
+                    onClick={() => updatePlayerCount(-1)}
+                  >
+                    -
+                  </button>
+                  <span className="count-readout" aria-live="polite">
+                    {localCount}
+                  </span>
+                  <button
+                    className="btn-stepper"
+                    type="button"
+                    aria-label="Tambah jumlah pemain"
+                    disabled={localCount >= maxLocalPlayers}
+                    onClick={() => updatePlayerCount(1)}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
             </div>
 
             {setupError && (
@@ -217,47 +216,60 @@ export default function SetupScreen({
               </div>
             )}
 
-            {remoteCount > 0 && (
-              <div className="remote-roster-section">
-                <span className="remote-roster-heading">Bergabung dari HP</span>
-                <div className="player-inputs-list">
-                  {remotePlayers.map((rp) => {
-                    const token = TOKEN_COLORS[rp.colorIndex % TOKEN_COLORS.length];
-                    return (
-                      <div key={rp.id} className="player-input-row remote-player-row">
-                        <span
-                          className="token-disc-md"
-                          style={{ backgroundColor: token.hex }}
-                          aria-hidden="true"
-                        >
-                          {getInitials(rp.name)}
-                        </span>
-                        <div className="remote-player-meta">
-                          <strong>{rp.name}</strong>
-                          <span className="status-chip">
-                            {rp.connected === false ? 'Terputus' : 'Online'}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => onRemoveRemotePlayer(rp.id)}
-                        >
-                          Keluarkan
-                        </button>
-                      </div>
-                    );
-                  })}
+            {isLiveHost ? (
+              remoteCount === 0 ? (
+                <div className="empty-roster-state">
+                  <p>
+                    Belum ada peserta yang bergabung. Tampilkan QR Code atau bagikan alamat IP di atas agar keluarga bisa bergabung dari browser HP.
+                  </p>
+                  <button type="button" className="btn btn-forest btn-sm" onClick={onOpenQr}>
+                    <IconQrCode />
+                    <span>Tampilkan QR Code Peserta</span>
+                  </button>
                 </div>
-              </div>
-            )}
-
-            {localCount > 0 && (
+              ) : (
+                <div className="remote-roster-section">
+                  <div className="player-inputs-list">
+                    {remotePlayers.map((rp) => {
+                      const token = TOKEN_COLORS[rp.colorIndex % TOKEN_COLORS.length];
+                      return (
+                        <div key={rp.id} className="player-input-row remote-player-row">
+                          <span
+                            className="token-disc-md"
+                            style={{ backgroundColor: token.hex }}
+                            aria-hidden="true"
+                          >
+                            {getInitials(rp.name)}
+                          </span>
+                          <div className="remote-player-meta">
+                            <strong>{rp.name}</strong>
+                            <span className="status-chip">
+                              {rp.connected === false ? 'Terputus' : 'Online'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => onRemoveRemotePlayer(rp.id)}
+                          >
+                            Keluarkan
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {remoteCount === 1 && (
+                    <p className="panel-hint waiting-more-hint">
+                      Menunggu minimal 1 peserta lagi agar permainan bisa dimulai.
+                    </p>
+                  )}
+                </div>
+              )
+            ) : (
               <div className="player-inputs-list">
-                {remoteCount > 0 && <span className="remote-roster-heading">Pemain Lokal (Laptop)</span>}
                 {setupDraft.players.slice(0, localCount).map((draft, i) => {
                   const token = TOKEN_COLORS[draft.colorIndex % TOKEN_COLORS.length];
-                  const previewName = draft.name.trim() || `Pemain ${remoteCount + i + 1}`;
+                  const previewName = draft.name.trim() || `Pemain ${i + 1}`;
                   const inputId = `player-name-${i + 1}`;
 
                   return (
@@ -266,7 +278,7 @@ export default function SetupScreen({
                         type="button"
                         className="token-pick-btn"
                         style={{ backgroundColor: token.hex }}
-                        aria-label={`Ganti warna bidak Pemain ${remoteCount + i + 1}, saat ini ${token.name}`}
+                        aria-label={`Ganti warna bidak Pemain ${i + 1}, saat ini ${token.name}`}
                         title={`Warna: ${token.name} (klik untuk ganti)`}
                         onClick={() => cycleColor(i)}
                       >
@@ -274,14 +286,14 @@ export default function SetupScreen({
                       </button>
                       <div className="player-field">
                         <label htmlFor={inputId} className="player-field-label">
-                          Pemain {remoteCount + i + 1}
+                          Pemain {i + 1}
                         </label>
                         <input
                           id={inputId}
                           type="text"
                           className="player-name-input"
                           maxLength={16}
-                          placeholder={`Nama pemain ${remoteCount + i + 1}`}
+                          placeholder={`Nama pemain ${i + 1}`}
                           value={draft.name}
                           onChange={(e) => updateName(i, e.target.value)}
                         />
@@ -389,8 +401,14 @@ export default function SetupScreen({
             </div>
 
             <div className="setup-cta">
-              <button className="btn btn-primary btn-lg btn-block" type="submit">
-                Mulai Main ULARZZ
+              <button
+                className="btn btn-primary btn-lg btn-block"
+                type="submit"
+                disabled={isLiveHost && remoteCount < 2}
+              >
+                {isLiveHost && remoteCount < 2
+                  ? `Menunggu Peserta (${remoteCount}/2)`
+                  : 'Mulai Main ULARZZ'}
               </button>
             </div>
           </section>

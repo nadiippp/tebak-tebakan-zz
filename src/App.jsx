@@ -206,30 +206,25 @@ export default function App() {
   // ==================== START / RESUME / RESTART ====================
 
   const handleStartGame = () => {
-    const remoteList = liveInfo?.liveAvailable ? roomData?.remotePlayers || [] : [];
-    const remoteCount = remoteList.length;
-    const maxLocal = Math.max(0, 10 - remoteCount);
-    const minLocal = Math.max(0, 2 - remoteCount);
-    const localCount = Math.min(maxLocal, Math.max(minLocal, setupDraft.playerCount));
+    const isLiveHost = Boolean(liveInfo?.liveAvailable);
+    const remoteList = isLiveHost ? roomData?.remotePlayers || [] : [];
 
-    const activeLocalDrafts = setupDraft.players.slice(0, localCount);
-    const combinedEntries = [
-      ...remoteList.map((rp) => ({
-        id: rp.id,
-        name: rp.name.trim(),
-        color: TOKEN_COLORS[rp.colorIndex % TOKEN_COLORS.length].hex,
-        isRemote: true,
-      })),
-      ...activeLocalDrafts.map((d, i) => ({
-        id: `p_${i + 1}`,
-        name: d.name.trim() || `Pemain ${remoteCount + i + 1}`,
-        color: TOKEN_COLORS[d.colorIndex % TOKEN_COLORS.length].hex,
-        isRemote: false,
-      })),
-    ];
+    const combinedEntries = isLiveHost
+      ? remoteList.map((rp) => ({
+          id: rp.id,
+          name: rp.name.trim(),
+          color: TOKEN_COLORS[rp.colorIndex % TOKEN_COLORS.length].hex,
+          isRemote: true,
+        }))
+      : setupDraft.players.slice(0, setupDraft.playerCount).map((d, i) => ({
+          id: `p_${i + 1}`,
+          name: d.name.trim() || `Pemain ${i + 1}`,
+          color: TOKEN_COLORS[d.colorIndex % TOKEN_COLORS.length].hex,
+          isRemote: false,
+        }));
 
     if (combinedEntries.length < 2) {
-      setSetupError('Minimal diperlukan 2 pemain untuk memulai permainan.');
+      setSetupError('Minimal diperlukan 2 peserta dari HP untuk memulai permainan.');
       return;
     }
 
@@ -756,11 +751,6 @@ export default function App() {
             setShowQr(true);
           }}
           onRemoveRemotePlayer={handleRemoveRemotePlayer}
-          onSwitchToPlayerView={() => {
-            SoundFX.click();
-            window.history.replaceState({}, '', '/');
-            setClientRole('player');
-          }}
           onToggleTheme={toggleTheme}
           onResumeSaved={handleResumeSaved}
           onDiscardSaved={handleDiscardSaved}
