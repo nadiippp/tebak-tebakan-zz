@@ -4,6 +4,7 @@ import { formatRupiah, tileToAmount, tileToRupiah } from '../utils/format';
 import { TOKEN_COLORS } from './SetupScreen';
 import Board from './Board';
 import Leaderboard from './Leaderboard';
+import SpinWheelModal from './SpinWheelModal';
 import { IconBoardMark, IconCheck, IconClose, IconMoon, IconSun, getInitials } from './Icons';
 
 const PLAYER_STORAGE_KEY = 'ularzz_live_player_v2';
@@ -498,6 +499,14 @@ export default function PlayerClientView({
           </aside>
         </main>
       )}
+
+      {/* LIVE SYNCED SPIN WHEEL MODAL (Visible to EVERY participant while Host spins!) */}
+      <SpinWheelModal
+        isOpen={Boolean(myPlayer && hostState.screen === 'game' && hostState.wheelSync)}
+        players={hostState.players || []}
+        readOnly
+        wheelSync={hostState.wheelSync || null}
+      />
 
       {/* ACTIVE PLAYER TURN PICKER MODAL (Category & Weight right on phone without scrolling!) */}
       {myPlayer &&

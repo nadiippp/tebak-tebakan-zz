@@ -100,6 +100,7 @@ export default function App() {
   const [pulsedTile, setPulsedTile] = useState(null);
   const [activeFeature, setActiveFeature] = useState(null);
   const [toast, setToast] = useState(null);
+  const [wheelSync, setWheelSync] = useState(null);
   const toastTimerRef = useRef(null);
   const gameRef = useRef(null);
   const clientRoleRef = useRef(clientRole);
@@ -348,6 +349,7 @@ export default function App() {
 
   const handleBackToLobby = (discard = false) => {
     setShowWheel(false);
+    setWheelSync(null);
     setShowWinner(false);
     setMobileMenuOpen(false);
     if (discard) clearSave();
@@ -374,6 +376,7 @@ export default function App() {
 
   const handleFinishWheelSpin = (winnerIdx) => {
     setShowWheel(false);
+    setWheelSync(null);
     setGame((prev) => {
       if (!prev) return prev;
       const next = { ...prev, activePlayerIndex: winnerIdx, phase: 'CHOOSE_CATEGORY' };
@@ -533,6 +536,7 @@ export default function App() {
       pulsedTile,
       activeFeature,
       toast,
+      wheelSync: showWheel ? wheelSync : null,
     };
 
     socketRef.current.emit('host:state', payload);
@@ -545,6 +549,8 @@ export default function App() {
     pulsedTile,
     activeFeature,
     toast,
+    showWheel,
+    wheelSync,
     setupDraft.boardSize,
     setupDraft.timerSeconds,
     connectionState,
@@ -1064,9 +1070,11 @@ export default function App() {
         players={game?.players || []}
         pickTargetIndex={pickNextPlayerIndex}
         onFinishSpin={handleFinishWheelSpin}
+        onWheelSyncChange={setWheelSync}
         onClose={() => {
           SoundFX.click();
           setShowWheel(false);
+          setWheelSync(null);
         }}
       />
 

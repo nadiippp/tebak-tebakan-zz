@@ -12,16 +12,25 @@ const FALLBACK_COLORS = [
   '#0E5D66', '#9E2A4D', '#4B5D16', '#364A63', '#6E3B23',
 ];
 
-export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFinishSpin, onClose }) {
+export default function SpinWheelModal({
+  isOpen,
+  players,
+  pickTargetIndex,
+  onFinishSpin,
+  onClose,
+  readOnly = false,
+  wheelSync = null,
+  onWheelSyncChange = null,
+}) {
   const canvasRef = useRef(null);
   const pointerRef = useRef(null);
   const rotationRef = useRef(0);
   const spinningRef = useRef(false);
   const pausedRef = useRef(false);
   const rafRef = useRef(null);
-
-  // Saved animation state so Pause/Resume resumes seamlessly
   const spinAnimRef = useRef(null);
+  const onWheelSyncChangeRef = useRef(onWheelSyncChange);
+  onWheelSyncChangeRef.current = onWheelSyncChange;
 
   const [isSpinning, setIsSpinning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -49,7 +58,7 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     ctx.strokeStyle = '#E8D5B7';
     ctx.stroke();
 
-    // Brass rim studs (static, no endless flashing loop)
+    // Brass rim studs
     const studCount = 16;
     for (let i = 0; i < studCount; i++) {
       const a = (i / studCount) * Math.PI * 2;
@@ -130,15 +139,48 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     ctx.stroke();
   }, [players]);
 
+  const getIndexAtPointer = useCallback(
+    (rot) => {
+      const n = players.length;
+      if (!n) return 0;
+      const sliceAngle = (Math.PI * 2) / n;
+      const pointerAngle = (((Math.PI * 1.5 - rot) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      return Math.floor(pointerAngle / sliceAngle) % n;
+    },
+    [players.length]
+  );
+
+  const flickPointer = () => {
+    const el = pointerRef.current;
+    if (!el) return;
+    el.classList.remove('pointer-flick');
+    void el.offsetWidth;
+    el.classList.add('pointer-flick');
+  };
+
+  // Canvas setup when modal opens
   useEffect(() => {
     if (!isOpen) return;
-    setWinner(null);
-    setWinnerIdx(null);
-    setIsSpinning(false);
-    setIsPaused(false);
-    spinningRef.current = false;
-    pausedRef.current = false;
-    spinAnimRef.current = null;
+    if (!readOnly) {
+      setWinner(null);
+      setWinnerIdx(null);
+      setIsSpinning(false);
+      setIsPaused(false);
+      spinningRef.current = false;
+      pausedRef.current = false;
+      spinAnimRef.current = null;
+      if (onWheelSyncChangeRef.current) {
+        onWheelSyncChangeRef.current({
+          status: 'open',
+          startRotation: rotationRef.current,
+          totalDelta: 0,
+          duration: SPIN_DURATION_SECONDS * 1000,
+          startedAt: null,
+          elapsedBeforePause: 0,
+          targetIndex: null,
+        });
+      }
+    }
 
     const canvas = canvasRef.current;
     if (canvas) {
@@ -156,11 +198,102 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isOpen, drawWheel]);
+  }, [isOpen, readOnly, drawWheel]);
 
-  // Escape key closes modal when idle (R-26, R-32)
+  // Spectator / Participant synced wheel animation driven by Host's wheelSync state
   useEffect(() => {
-    if (!isOpen) return;
+    if (!readOnly || !isOpen || !wheelSync || !players.length) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+
+    if (wheelSync.status === 'open') {
+      rotationRef.current = wheelSync.startRotation || 0;
+      setIsSpinning(false);
+      setIsPaused(false);
+      setWinner(null);
+      setWinnerIdx(null);
+      drawWheel();
+      return;
+    }
+
+    if (wheelSync.status === 'paused') {
+      const t = Math.min(1, (wheelSync.elapsedBeforePause || 0) / Math.max(1, wheelSync.duration || 1));
+      const eased = 1 - Math.pow(1 - t, 3);
+      rotationRef.current = (wheelSync.startRotation || 0) + (wheelSync.totalDelta || 0) * eased;
+      setIsSpinning(true);
+      setIsPaused(true);
+      setWinner(null);
+      drawWheel();
+      return;
+    }
+
+    if (wheelSync.status === 'done') {
+      rotationRef.current = (wheelSync.startRotation || 0) + (wheelSync.totalDelta || 0);
+      setIsSpinning(false);
+      setIsPaused(false);
+      if (wheelSync.targetIndex !== null && players[wheelSync.targetIndex]) {
+        setWinner(players[wheelSync.targetIndex]);
+        setWinnerIdx(wheelSync.targetIndex);
+      }
+      drawWheel();
+      return;
+    }
+
+    if (wheelSync.status === 'spinning') {
+      const prefersReduced =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReduced) {
+        rotationRef.current = (wheelSync.startRotation || 0) + (wheelSync.totalDelta || 0);
+        setIsSpinning(true);
+        setIsPaused(false);
+        drawWheel();
+        return;
+      }
+
+      setIsSpinning(true);
+      setIsPaused(false);
+      setWinner(null);
+
+      // Anchor local animation clock to now (plus any elapsed time already passed)
+      const localStart = performance.now();
+      const baseElapsed = wheelSync.elapsedBeforePause || 0;
+      const duration = Math.max(200, wheelSync.duration || SPIN_DURATION_SECONDS * 1000);
+      let lastSeg = getIndexAtPointer(rotationRef.current);
+
+      const frame = (now) => {
+        const elapsed = baseElapsed + (now - localStart);
+        const t = Math.min(1, elapsed / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        rotationRef.current = (wheelSync.startRotation || 0) + (wheelSync.totalDelta || 0) * eased;
+
+        const segIdx = getIndexAtPointer(rotationRef.current);
+        if (segIdx !== lastSeg) {
+          lastSeg = segIdx;
+          flickPointer();
+        }
+        drawWheel();
+
+        if (t < 1) {
+          rafRef.current = requestAnimationFrame(frame);
+        } else {
+          setIsSpinning(false);
+          if (wheelSync.targetIndex !== null && players[wheelSync.targetIndex]) {
+            setWinner(players[wheelSync.targetIndex]);
+            setWinnerIdx(wheelSync.targetIndex);
+          }
+        }
+      };
+
+      rafRef.current = requestAnimationFrame(frame);
+      return () => {
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      };
+    }
+  }, [readOnly, isOpen, wheelSync, players, drawWheel, getIndexAtPointer]);
+
+  // Escape key closes modal on Host when idle (R-26, R-32)
+  useEffect(() => {
+    if (!isOpen || readOnly) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !spinningRef.current && !winner) {
         onClose();
@@ -168,24 +301,9 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, winner, onClose]);
+  }, [isOpen, readOnly, winner, onClose]);
 
   if (!isOpen) return null;
-
-  const getIndexAtPointer = (rot) => {
-    const n = players.length;
-    const sliceAngle = (Math.PI * 2) / n;
-    const pointerAngle = (((Math.PI * 1.5 - rot) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    return Math.floor(pointerAngle / sliceAngle) % n;
-  };
-
-  const flickPointer = () => {
-    const el = pointerRef.current;
-    if (!el) return;
-    el.classList.remove('pointer-flick');
-    void el.offsetWidth;
-    el.classList.add('pointer-flick');
-  };
 
   const runSpinFrame = (now) => {
     const anim = spinAnimRef.current;
@@ -217,11 +335,22 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
       setWinnerIdx(anim.targetIndex);
       SoundFX.wheelWin();
       Confetti.burst(35, 0.45);
+      if (onWheelSyncChangeRef.current) {
+        onWheelSyncChangeRef.current({
+          status: 'done',
+          startRotation: anim.startRotation,
+          totalDelta: anim.totalDelta,
+          duration: anim.duration,
+          startedAt: null,
+          elapsedBeforePause: anim.duration,
+          targetIndex: anim.targetIndex,
+        });
+      }
     }
   };
 
   const handleSpin = () => {
-    if (spinningRef.current || !players.length) return;
+    if (readOnly || spinningRef.current || !players.length) return;
     SoundFX.click();
 
     const prefersReduced =
@@ -240,11 +369,23 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
     if (deltaToDesired < 0) deltaToDesired += Math.PI * 2;
 
     if (prefersReduced) {
+      const startRotation = rotationRef.current;
       rotationRef.current += deltaToDesired;
       drawWheel();
       setWinner(players[targetIndex]);
       setWinnerIdx(targetIndex);
       SoundFX.wheelWin();
+      if (onWheelSyncChangeRef.current) {
+        onWheelSyncChangeRef.current({
+          status: 'done',
+          startRotation,
+          totalDelta: deltaToDesired,
+          duration: 1,
+          startedAt: null,
+          elapsedBeforePause: 1,
+          targetIndex,
+        });
+      }
       return;
     }
 
@@ -255,23 +396,38 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
 
     const baseTurns = Math.max(5, Math.round(SPIN_DURATION_SECONDS * SPIN_TURNS_PER_SECOND));
     const extraTurns = (baseTurns + Math.floor(Math.random() * 4)) * Math.PI * 2;
+    const startRotation = rotationRef.current;
+    const totalDelta = extraTurns + deltaToDesired;
+    const duration = SPIN_DURATION_SECONDS * 1000;
 
     spinAnimRef.current = {
       targetIndex,
-      startRotation: rotationRef.current,
-      totalDelta: extraTurns + deltaToDesired,
-      duration: SPIN_DURATION_SECONDS * 1000,
+      startRotation,
+      totalDelta,
+      duration,
       elapsedBeforePause: 0,
       segmentStartTime: performance.now(),
       lastSeg: getIndexAtPointer(rotationRef.current),
     };
+
+    if (onWheelSyncChangeRef.current) {
+      onWheelSyncChangeRef.current({
+        status: 'spinning',
+        startRotation,
+        totalDelta,
+        duration,
+        startedAt: Date.now(),
+        elapsedBeforePause: 0,
+        targetIndex,
+      });
+    }
 
     rafRef.current = requestAnimationFrame(runSpinFrame);
   };
 
   const handleTogglePause = () => {
     const anim = spinAnimRef.current;
-    if (!anim || !spinningRef.current) return;
+    if (readOnly || !anim || !spinningRef.current) return;
     SoundFX.click();
 
     if (!pausedRef.current) {
@@ -279,10 +435,32 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
       anim.elapsedBeforePause += performance.now() - anim.segmentStartTime;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       setIsPaused(true);
+      if (onWheelSyncChangeRef.current) {
+        onWheelSyncChangeRef.current({
+          status: 'paused',
+          startRotation: anim.startRotation,
+          totalDelta: anim.totalDelta,
+          duration: anim.duration,
+          startedAt: null,
+          elapsedBeforePause: anim.elapsedBeforePause,
+          targetIndex: anim.targetIndex,
+        });
+      }
     } else {
       pausedRef.current = false;
       anim.segmentStartTime = performance.now();
       setIsPaused(false);
+      if (onWheelSyncChangeRef.current) {
+        onWheelSyncChangeRef.current({
+          status: 'spinning',
+          startRotation: anim.startRotation,
+          totalDelta: anim.totalDelta,
+          duration: anim.duration,
+          startedAt: Date.now(),
+          elapsedBeforePause: anim.elapsedBeforePause,
+          targetIndex: anim.targetIndex,
+        });
+      }
       rafRef.current = requestAnimationFrame(runSpinFrame);
     }
   };
@@ -294,7 +472,7 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
       aria-modal="true"
       aria-labelledby="wheel-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isSpinning && !winner) onClose();
+        if (!readOnly && e.target === e.currentTarget && !isSpinning && !winner) onClose();
       }}
     >
       <div className="modal-card modal-wheel-card">
@@ -304,14 +482,18 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
             <p className="modal-subtitle">
               {isSpinning
                 ? isPaused
-                  ? 'Putaran dijeda. Klik Lanjutkan untuk meneruskan.'
+                  ? readOnly
+                    ? 'Putaran sedang dijeda oleh Host.'
+                    : 'Putaran dijeda. Klik Lanjutkan untuk meneruskan.'
                   : 'Roda sedang berputar menentukan pemain.'
                 : winner
                 ? `Giliran ${winner.name} untuk memilih pertanyaan.`
+                : readOnly
+                ? 'Menunggu Host memutar roda giliran.'
                 : 'Klik tombol Putar untuk memilih pemain secara acak.'}
             </p>
           </div>
-          {!isSpinning && !winner && (
+          {!readOnly && !isSpinning && !winner && (
             <button
               className="btn-icon-square"
               type="button"
@@ -337,7 +519,7 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
           <button
             className="wheel-center-btn"
             type="button"
-            disabled={isSpinning || Boolean(winner)}
+            disabled={readOnly || isSpinning || Boolean(winner)}
             onClick={handleSpin}
           >
             SPIN
@@ -356,31 +538,33 @@ export default function SpinWheelModal({ isOpen, players, pickTargetIndex, onFin
           </div>
         )}
 
-        <div className="modal-footer-center">
-          {!winner && !isSpinning && (
-            <button className="btn btn-primary btn-lg" type="button" onClick={handleSpin}>
-              Putar Sekarang
-            </button>
-          )}
-          {isSpinning && (
-            <button className="btn btn-secondary btn-lg" type="button" onClick={handleTogglePause}>
-              {isPaused ? <IconPlay /> : <IconPause />}
-              <span>{isPaused ? 'Lanjutkan Putaran' : 'Jeda Putaran'}</span>
-            </button>
-          )}
-          {winner && (
-            <button
-              className="btn btn-forest btn-lg"
-              type="button"
-              onClick={() => {
-                SoundFX.click();
-                onFinishSpin(winnerIdx);
-              }}
-            >
-              Pilih Pertanyaan
-            </button>
-          )}
-        </div>
+        {!readOnly && (
+          <div className="modal-footer-center">
+            {!winner && !isSpinning && (
+              <button className="btn btn-primary btn-lg" type="button" onClick={handleSpin}>
+                Putar Sekarang
+              </button>
+            )}
+            {isSpinning && (
+              <button className="btn btn-secondary btn-lg" type="button" onClick={handleTogglePause}>
+                {isPaused ? <IconPlay /> : <IconPause />}
+                <span>{isPaused ? 'Lanjutkan Putaran' : 'Jeda Putaran'}</span>
+              </button>
+            )}
+            {winner && (
+              <button
+                className="btn btn-forest btn-lg"
+                type="button"
+                onClick={() => {
+                  SoundFX.click();
+                  onFinishSpin(winnerIdx);
+                }}
+              >
+                Pilih Pertanyaan
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
